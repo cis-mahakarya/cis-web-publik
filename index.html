@@ -574,22 +574,24 @@
                 <label class='input-label'>Security Password</label>
                 <div style="position:relative;">
                     <i class='fa-solid fa-lock left-icon'></i>
-                    <input class='input-dark' id='regPass' placeholder='Min 8 Karakter' type='password'/>
+                    <input class='input-dark' id='regPass' placeholder='Contoh: Sultan@123' type='password'/>
                     <i class='fa-solid fa-eye right-icon' onclick='window.togglePass("regPass", this)'></i>
                 </div>
+                <div style='font-size:0.65rem; color:#94a3b8; margin-top:4px;'>*Diawali huruf besar, ada angka &amp; simbol, min. 8 karakter (Cth: <b style='color:#f1c40f;'>Sultan@123</b>)</div>
             </div>
             <div class='input-group'>
                 <label class='input-label'>PIN Transaksi (4 Digit)</label>
                 <div style="position:relative;">
                     <i class='fa-solid fa-key left-icon' style='color:#f1c40f;'></i>
-                    <input class='input-dark' id='regPin' placeholder='4 Digit Angka' type='text' inputmode='numeric' maxlength='4' oninput='this.value = this.value.replace(/[^0-9]/g, "")'/>
+                    <input class='input-dark' id='regPin' placeholder='Contoh: 4829' type='text' inputmode='numeric' maxlength='4' oninput='this.value = this.value.replace(/[^0-9]/g, "")'/>
                 </div>
+                <div style='font-size:0.65rem; color:#94a3b8; margin-top:4px;'>*4 digit angka rahasia untuk transaksi (Cth: <b style='color:#f1c40f;'>4829</b>)</div>
             </div>
             <div class='input-group'>
-                <label class='input-label'>Sponsor Username</label>
+                <label class='input-label'>Your Upline</label>
                 <div style="position:relative;">
                     <i class='fa-solid fa-users left-icon' style='color:#3498db;'></i>
-                    <input class='input-dark' id='regReferral' placeholder='Pusat' style='border-color:#3498db;' type='text' oninput='this.value = this.value.toUpperCase().replace(/\s/g, "")'/>
+                    <input class='input-dark' id='regReferral' placeholder='Memuat Upline...' autocomplete='off' readonly='true' style='border-color:#3498db; color:#94a3b8;' type='text' oninput='this.value = this.value.toUpperCase().replace(/\s/g, "")'/>
                 </div>
             </div>
             <button class='btn-cyan btn-gold' data-i18n='btnReg' id='btnRegister'>REGISTER NOW</button>
@@ -5277,6 +5279,35 @@
             window.open(`https://wa.me/?text=${text}`, '_blank');
         };
 
+        window.ambilUplineRandom = async () => {
+            try {
+                let kandidat = [];
+                const snapAktif = await getDocs(query(collection(db, "Akun_Publik"), where("status_akun", "==", "AKTIF")));
+                snapAktif.forEach(d => {
+                    let u = (d.data().username || "").trim();
+                    if (u && u === u.toUpperCase() && !/\s/.test(u)) kandidat.push(u);
+                });
+
+                if (kandidat.length === 0) {
+                    const snapAll = await getDocs(collection(db, "Akun_Publik"));
+                    snapAll.forEach(d => {
+                        let data = d.data();
+                        let u = (data.username || "").trim();
+                        if (data.status_akun !== "BLOKIR" && u && u === u.toUpperCase() && !/\s/.test(u)) kandidat.push(u);
+                    });
+                }
+
+                if (kandidat.length > 0) {
+                    let prevUpline = sessionStorage.getItem("cisLastRandomUpline") || "";
+                    let pool = kandidat.length > 1 ? kandidat.filter(u => u !== prevUpline) : kandidat;
+                    let terpilih = pool[Math.floor(Math.random() * pool.length)];
+                    sessionStorage.setItem("cisLastRandomUpline", terpilih);
+                    return terpilih;
+                }
+            } catch (e) { console.log("Gagal acak upline:", e); }
+            return "CIS01";
+        };
+
         const urlParams = new URLSearchParams(window.location.search);
         let refCode = urlParams.get('ref');
 
@@ -5291,14 +5322,14 @@
                         if (!cekSnap.empty) {
                             regRef.value = cleanRef;
                             sponsorValid = true;
-                            window.showToast("Link Sponsor Terdeteksi: " + cleanRef);
+                            window.showToast("Upline Terdeteksi: " + cleanRef);
                         } else {
-                            window.showToast("Sponsor tidak valid! Dialihkan ke Pusat.");
+                            window.showToast("Upline tidak valid! Dialihkan ke Upline acak.");
                         }
                     } catch (e) { console.log(e); }
 
                     if (!sponsorValid) {
-                        regRef.value = "CIS01";
+                        regRef.value = await window.ambilUplineRandom();
                     }
                     regRef.setAttribute('readonly', 'true');
                     regRef.style.color = '#94a3b8';
@@ -5306,14 +5337,14 @@
                 window.toggleAuthForm('reg'); 
             }, 1500); 
         } else {
-            setTimeout(() => {
+            (async () => {
                 const regRef = document.getElementById('regReferral');
-                if(regRef && regRef.value === "") {
-                    regRef.value = "CIS01"; // LANGSUNG IKAT KE PUSAT
+                if(regRef) {
+                    regRef.value = await window.ambilUplineRandom();
                     regRef.setAttribute('readonly', 'true');
                     regRef.style.color = '#94a3b8';
                 }
-            }, 500);
+            })();
         }
 
         window.changeLang();
@@ -6117,7 +6148,7 @@ if(!passwordRegex.test(pass)) { msg('msgReg', "Password harus diawali huruf besa
               if(!(await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", u)))).empty) { msg('msgReg', "Username already taken!", "error"); btn.innerText="REGISTER NOW"; return; }
 
               if(!ref || ref.trim() === "") {
-                  ref = "CIS01"; // MENGUNCI KE PUSAT TANPA DIACAK
+                  ref = await window.ambilUplineRandom();
               }
 
               if(ref) {
