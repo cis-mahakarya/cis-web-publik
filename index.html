@@ -147,13 +147,13 @@
     .token-card-source { font-size: 0.65rem; color: #94a3b8; margin-top: 3px; display: inline-block; background: rgba(0,0,0,0.2); padding: 2px 6px; border-radius: 4px; border: 1px solid #334155; }
     .token-card-radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #64748b; display: flex; align-items: center; justify-content: center; transition: 0.3s; }
 
-    .cyber-orb-wrapper { position: relative; width: 100%; height: 160px; display: flex; justify-content: center; align-items: center; margin-bottom: 20px; }
-    .cyber-orb { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(0, 242, 254, 0.4), rgba(11, 15, 25, 0.9)); border: 2px solid rgba(0, 242, 254, 0.5); box-shadow: 0 0 30px rgba(0, 242, 254, 0.3), inset 0 0 20px rgba(0, 242, 254, 0.2); animation: floatOrb 4s ease-in-out infinite; display: flex; align-items: center; justify-content: center; position: relative;}
-    .cyber-orb i { font-size: 3rem; color: #00f2fe; text-shadow: 0 0 15px #00f2fe; z-index: 2; animation: pulseIcon 2s infinite alternate;}
-    .orb-ring { position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 1px dashed rgba(241,196,15,0.6); animation: spin 8s linear infinite; z-index: 1;}
-    .orb-ring-2 { position: absolute; width: 170px; height: 170px; border-radius: 50%; border: 1px solid rgba(46,204,113,0.3); border-top: 3px solid #2ecc71; animation: spin reverse 6s linear infinite; z-index: 1;}
-    @keyframes floatOrb { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
-    @keyframes pulseIcon { 0% { transform: scale(0.9); opacity: 0.8; } 100% { transform: scale(1.1); opacity: 1; text-shadow: 0 0 25px #fff; } }
+    .cyber-orb-wrapper { position: relative; width: 100%; height: 175px; display: flex; justify-content: center; align-items: center; margin-bottom: 12px; }
+    .cyber-orb { width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, rgba(241, 196, 15, 0.22), rgba(11, 15, 25, 0.96)); border: 2px solid rgba(241, 196, 15, 0.75); box-shadow: 0 0 28px rgba(241, 196, 15, 0.38), inset 0 0 18px rgba(241, 196, 15, 0.2); animation: floatOrb 4s ease-in-out infinite; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2; overflow: hidden; }
+    .cyber-orb img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; animation: pulseIcon 3s ease-in-out infinite alternate; }
+    .orb-ring { position: absolute; width: 142px; height: 142px; border-radius: 50%; border: 2.5px solid rgba(241, 196, 15, 0.22); border-top: 2.5px solid #f1c40f; border-bottom: 2.5px solid #f1c40f; box-shadow: 0 0 18px rgba(241, 196, 15, 0.35); animation: spin 10s linear infinite; z-index: 1; }
+    .orb-ring-2 { position: absolute; width: 162px; height: 162px; border-radius: 50%; border: 2px dashed rgba(0, 242, 254, 0.18); border-top: 2px dashed #00f2fe; border-bottom: 2px dashed #00f2fe; filter: drop-shadow(0 0 8px rgba(0, 242, 254, 0.65)); animation: spin reverse 14s linear infinite; z-index: 1; }
+    @keyframes floatOrb { 0% { transform: translateY(0px); } 50% { transform: translateY(-7px); } 100% { transform: translateY(0px); } }
+    @keyframes pulseIcon { 0% { transform: scale(0.97); opacity: 0.92; } 100% { transform: scale(1.03); opacity: 1; filter: drop-shadow(0 0 12px rgba(241,196,15,0.65)); } }
 
     #splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b0f19; z-index: 99999; display: flex; align-items: center; justify-content: center; transition: 0.6s; }
     .loader-wrap { position: relative; width: 120px; height: 120px; margin: 0 auto 20px auto; display:flex; align-items:center; justify-content:center;}
@@ -503,16 +503,14 @@
       	</a>
 
       	<div style='flex: 1; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 80px; padding-bottom: 40px;'>
-        <div style='text-align:center; margin-bottom:15px;'>
-        <img alt='CIS' src='https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgjsWDBQtB22Em_aRXK1HeIp9_t9QiB_dLrz4H0GDVYzb1LGOJJxEeZjjxFY9cpXD4-n-DEd2ycC4Voqixqhvei_SVGeceVpoxT6oSUJZ9XfRFPkQdlCDHcl6p4rykNNZDcNdJ7FaPzqcHi-2j00jcM7Y_zn76nLR0BOLQ3yd0kRUupPc4f9c5uZqRN5FGP/w400-h400/CIS%20logo.png' style='width:75px; border-radius:50%; box-shadow:0 0 15px rgba(241,196,15,0.4); margin-bottom:10px;'/>
-        <h1 style='font-family:Orbitron; color:#fff; margin:0; font-size:1.6rem; letter-spacing:1px; text-shadow: 0 0 10px rgba(241,196,15,0.5);'>CIS MINING</h1>
-        </div>
-
         <div class='cyber-orb-wrapper'>
-        <div class='orb-ring'></div>
-        <div class='orb-ring-2'></div>
-        <div class='cyber-orb'><i class='fa-brands fa-hive'></i></div>
+          <div class='orb-ring'></div>
+          <div class='orb-ring-2'></div>
+          <div class='cyber-orb'>
+            <img alt='CISVerus' src='https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgjsWDBQtB22Em_aRXK1HeIp9_t9QiB_dLrz4H0GDVYzb1LGOJJxEeZjjxFY9cpXD4-n-DEd2ycC4Voqixqhvei_SVGeceVpoxT6oSUJZ9XfRFPkQdlCDHcl6p4rykNNZDcNdJ7FaPzqcHi-2j00jcM7Y_zn76nLR0BOLQ3yd0kRUupPc4f9c5uZqRN5FGP/w400-h400/CIS%20logo.png'/>
+          </div>
         </div>
+        <h1 style='font-family:Orbitron; color:#fff; text-align:center; margin:0 0 10px 0; font-size:1.7rem; letter-spacing:2px; text-shadow: 0 0 14px rgba(0,242,254,0.45), 0 0 10px rgba(241,196,15,0.4);'>CISVerus</h1>
 
         <p data-i18n='authDesc' style='color:#94a3b8; font-size:0.85rem; text-align:center; margin:0 20px 15px 20px; line-height:1.5;'>Secure connection protocol initiated.</p>
           
