@@ -3292,7 +3292,11 @@
 
     window.prosesPpob = async () => {
         if(!myPin) return window.showToast("Buat PIN Transaksi di Profil dulu!");
-        
+		let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
+        if (currentExpMesin < Date.now() || mySpeed <= 0) {
+            return msg('msgPpob', "Speed Mining tidak aktif! Beli Token Upgrade untuk mengakses layanan PPOB.", "error");
+        }
+		
         const jenis = document.getElementById('ppobJenis').value;
         const target = document.getElementById('ppobTarget').value.trim();
         const nomData = document.getElementById('ppobNominal').value;
@@ -5745,6 +5749,12 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         const originalOpenWalletModal = window.openWalletModal;
         window.openWalletModal = async (id) => {
             if (id === 'modalPPOB' || id === 'modalStaking') {
+                // VALIDASI SYARAT AKTIF SPEED MINING / MASA TENGGANG
+                let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
+                if (currentExpMesin < Date.now() || mySpeed <= 0) {
+                    return window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses PPOB & Staking.");
+                }
+                
                 let hasil = await window.cekSyaratVIP();
                 if (!hasil.lolos) {
                     return window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
@@ -5888,8 +5898,12 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     totalTerkunciSaatIni += (d.data().modal_idr || 0);
                 });
 
-                // Default Limit 10 Juta (Bisa dikembangkan nanti agar ditarik dari Firebase)
-                let limitGlobal = window.KUOTA_GLOBAL_STAKING || 10000000; 
+                // TARIK LIMIT KUOTA GLOBAL DARI FIREBASE (JIKA ADA)
+                let limitGlobal = 10000000; // Default 10 Juta
+                const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS")));
+                if (!confSnap.empty && confSnap.docs[0].data().kuota_global_staking) {
+                    limitGlobal = parseInt(confSnap.docs[0].data().kuota_global_staking) || 10000000;
+                }
                 
                 if ((totalTerkunciSaatIni + rp) > limitGlobal) {
                     window.showToast(`GAGAL: Kuota Global Staking Penuh! Sisa kuota saat ini: Rp ${(limitGlobal - totalTerkunciSaatIni).toLocaleString('id-ID')}`);
