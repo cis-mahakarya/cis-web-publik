@@ -5898,9 +5898,9 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     totalTerkunciSaatIni += (d.data().modal_idr || 0);
                 });
 
-                // TARIK LIMIT KUOTA GLOBAL DARI FIREBASE (JIKA ADA)
+                // TARIK LIMIT KUOTA GLOBAL STAKING DARI FIREBASE (JIKA ADA)
                 let limitGlobal = 10000000; // Default 10 Juta
-                const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS")));
+                const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "STAKING_STATUS")));
                 if (!confSnap.empty && confSnap.docs[0].data().kuota_global_staking) {
                     limitGlobal = parseInt(confSnap.docs[0].data().kuota_global_staking) || 10000000;
                 }
