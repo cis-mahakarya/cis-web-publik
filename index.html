@@ -1373,56 +1373,6 @@
         </div>
         <!-- --- END MODAL STAKING --- -->
 	
-		<!-- --- START: MODAL SWAP IDR KE USDT --- -->
-        <div class='modal-overlay' id='modalSwapUsdt' style='z-index: 10000;'>
-          <div class='modal-card' style='max-width: 400px; border:1px solid #10b981; background: radial-gradient(circle at top right, #064e3b, #0b0f19);'>
-            <button class='btn-close-modal' onclick='window.closeWalletModal("modalSwapUsdt")' style='position:absolute; right:15px; top:15px; background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;'><i class='fa-solid fa-xmark'></i></button>
-            
-            <div style='text-align:center; margin-bottom:20px;'>
-                <i class='fa-solid fa-right-left' style='font-size:2rem; color:#10b981; margin-bottom:10px;'></i>
-                <h3 style='color:#10b981; margin:0; font-family:Orbitron;'>SWAP IDR TO USDT</h3>
-                <p style='font-size:0.75rem; color:#94a3b8; margin-top:5px;'>Tukar saldo Rupiah Anda menjadi USDT (Dolar) untuk transaksi PPOB secara instan.</p>
-            </div>
-
-            <div style='background:rgba(0,0,0,0.4); padding:15px; border-radius:8px; border:1px dashed #334155; margin-bottom:15px;'>
-                <div style='display:flex; justify-content:space-between; margin-bottom:5px;'>
-                    <span style='font-size:0.75rem; color:#94a3b8;'>Kurs Live USDT Saat Ini:</span>
-                    <span id='infoKursUsdt' style='font-size:0.8rem; color:#facc15; font-weight:bold;'><i class='fa-solid fa-spinner fa-spin'></i> Memuat...</span>
-                </div>
-                <div style='display:flex; justify-content:space-between;'>
-                    <span style='font-size:0.75rem; color:#94a3b8;'>Saldo IDR Tersedia:</span>
-                    <span id='infoMaxIdrSwap' style='font-size:0.8rem; color:#38bdf8; font-weight:bold;'>Rp 0</span>
-                </div>
-            </div>
-
-            <div class='form-group' style='margin-bottom:15px;'>
-                <label style='color:#38bdf8; font-size:0.75rem; font-weight:bold;'><i class='fa-solid fa-wallet'></i> Jumlah IDR yang ingin di-Swap</label>
-                <div style='display:flex; align-items:center; background:#0b0f19; border:1px solid #38bdf8; border-radius:8px; padding:5px 10px; margin-top:5px;'>
-                    <span style='color:#38bdf8; font-weight:bold; margin-right:10px;'>Rp</span>
-                    <input type='number' id='inpSwapIdr' class='input-dark no-icon' placeholder='0' oninput='window.kalkulasiSwapUsdt()' style='border:none; padding:10px 0; font-size:1.2rem; flex:1; background:transparent;' autocomplete="off">
-                </div>
-            </div>
-
-            <div style='text-align:center; margin:10px 0;'>
-                <i class='fa-solid fa-arrow-down' style='color:#64748b; font-size:1.2rem;'></i>
-            </div>
-
-            <div class='form-group' style='margin-bottom:15px;'>
-                <label style='color:#10b981; font-size:0.75rem; font-weight:bold;'><i class='fa-solid fa-circle-dollar-to-slot'></i> Estimasi USDT yang Didapat</label>
-                <div style='display:flex; align-items:center; background:#0b0f19; border:1px solid #10b981; border-radius:8px; padding:5px 10px; margin-top:5px;'>
-                    <input type='text' id='outSwapUsdt' class='input-dark no-icon' placeholder='0.00' readonly style='border:none; padding:10px 0; font-size:1.2rem; flex:1; color:#10b981; font-weight:bold; background:transparent;'>
-                    <span style='color:#10b981; font-weight:bold; margin-left:10px;'>USDT</span>
-                </div>
-            </div>
-            
-            <div class='form-group' style='margin-bottom: 15px;'>
-                <input type='password' id='inpSwapUsdtPin' class='input-dark no-icon' placeholder='4-Digit PIN Transaksi' maxlength='4' style='text-align:center; font-weight:bold; letter-spacing:5px; border-color:#f1c40f;'>
-            </div>
-
-            <button id='btnEksekusiSwap' class='btn-main' onclick='window.eksekusiSwapUsdt()' style='background:#10b981; color:#000; width:100%; margin-top:5px; padding:15px; font-size:1rem; font-weight:900;'><i class='fa-solid fa-bolt'></i> SWAP SEKARANG</button>
-          </div>
-        </div>
-        <!-- --- END --- -->
 	
 		<!-- START: FORMULIR MODAL PPOB -->
       <div class='modal-overlay' id='modalPPOB'>
@@ -1433,10 +1383,8 @@
           <p style='font-size:0.75rem; color:#94a3b8; margin-top:0;'>Beli Pulsa & Token Listrik instan dengan Saldo Rupiah Anda.</p>
           
           <div style='background:rgba(46, 204, 113, 0.1); border:1px dashed #2ecc71; padding:10px; border-radius:8px; margin-bottom:15px; text-align:center;'>
-              <span style='font-size:0.75rem; color:#2ecc71; font-weight:bold;'>SALDO USDT TERSEDIA</span><br/>
-              <span id='infoSaldoPpobUsdt' style='font-family:Orbitron; font-size:1.3rem; font-weight:900; color:#fff;'>0.00 USDT</span>
-              <div id='infoSaldoPpobIdr' style='font-size:0.85rem; color:#f1c40f; font-weight:bold; margin-top:3px;'>~ Rp 0</div>
-              <div style='font-size:0.65rem; color:#94a3b8; margin-top:5px;'><i class='fa-solid fa-circle-info'></i> Otomatis dikonversi ke Rupiah saat beli PPOB</div>
+              <span style='font-size:0.75rem; color:#2ecc71; font-weight:bold;'>SALDO PPOB TERSEDIA (HASIL STAKING)</span><br/>
+              <span id='infoSaldoPpobMurni' style='font-family:Orbitron; font-size:1.3rem; font-weight:900; color:#fff;'>Rp 0</span>
           </div>
 
           <div class='input-group'>
@@ -2436,30 +2384,16 @@
         // SINKRONISASI LAYAR BRANKAS MASTER TIM
         let elVrscM = document.getElementById('infoVrscMaster'); if(elVrscM) elVrscM.innerText = formatKripto(typeof myVrscMaster !== 'undefined' ? myVrscMaster : 0);
         let elIdrM = document.getElementById('infoIdrMaster'); if(elIdrM) elIdrM.innerText = "Rp " + (typeof myRupiahMaster !== 'undefined' ? myRupiahMaster : 0).toLocaleString('id-ID');
-		// --- SINKRON SALDO PPOB (USDT) ---
-        let elPpobUsdt = document.getElementById('infoSaldoPpobUsdt'); 
-        if(elPpobUsdt) elPpobUsdt.innerText = (window.mySaldoUsdt || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " USDT";
-        
-        let elPpobIdr = document.getElementById('infoSaldoPpobIdr');
-        if(elPpobIdr) {
-            let kursUsdt = window.usdtPriceRp || 15500;
-            let estimasiIdrPpob = (window.mySaldoUsdt || 0) * kursUsdt;
-            elPpobIdr.innerText = "~ Rp " + Math.floor(estimasiIdrPpob).toLocaleString('id-ID');
-        }
+		// --- SINKRON SALDO PPOB (MURNI IDR HASIL STAKING) ---
+        let elPpobMurni = document.getElementById('infoSaldoPpobMurni'); 
+        if(elPpobMurni) elPpobMurni.innerText = "Rp " + (mySaldoPpob || 0).toLocaleString('id-ID');
         
         let topUsdt = document.getElementById('displayUsdt');
         if(topUsdt) {
+            // Kita biarkan display atas ada sebagai estimasi kasar, namun tidak digunakan untuk transaksi
             let kursUsdt = window.usdtPriceRp || 15500;
             let estimasiUsdt = ((myVrsc || 0) * vrscPriceRp) / kursUsdt;
             topUsdt.innerText = estimasiUsdt.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " USDT";
-        }
-
-        let modSwap = document.getElementById('modalSwapUsdt');
-        if(modSwap && modSwap.style.display === 'flex') {
-            document.getElementById('infoMaxIdrSwap').innerText = "Rp " + (mySaldoRupiah||0).toLocaleString('id-ID');
-            let kursUsdt = window.usdtPriceRp || 15500;
-            document.getElementById('infoKursUsdt').innerText = "Rp " + kursUsdt.toLocaleString('id-ID') + " / USDT";
-            if(typeof window.kalkulasiSwapUsdt === "function") window.kalkulasiSwapUsdt();
         }
 
         let eSpd = document.getElementById('displaySpeed'); if(eSpd) eSpd.innerText = formatSpeedTampil(mySpeed);
@@ -3275,76 +3209,7 @@
         btn.innerHTML = `<i class='fa-solid fa-exchange-alt'></i> TUKAR`;
     };
 
-		  // --- START: MESIN SWAP IDR TO USDT ---
-    window.openSwapModal = () => {
-        document.getElementById('modalSwapUsdt').style.display = 'flex';
-        let kursUsdt = window.usdtPriceRp || 15500;
-        document.getElementById('infoKursUsdt').innerText = "Rp " + kursUsdt.toLocaleString('id-ID') + " / USDT";
-        document.getElementById('infoMaxIdrSwap').innerText = "Rp " + (mySaldoRupiah||0).toLocaleString('id-ID');
-        document.getElementById('inpSwapIdr').value = "";
-        document.getElementById('outSwapUsdt').value = "";
-        document.getElementById('inpSwapUsdtPin').value = "";
-    };
-
-    window.kalkulasiSwapUsdt = () => {
-        let rp = parseFloat(document.getElementById('inpSwapIdr').value) || 0;
-        let hargaUsdt = window.usdtPriceRp || 15500;
-        let usdtDapat = rp / hargaUsdt;
-        
-        // Proteksi jika input kosong atau 0, tampilkan 0.00
-        if (rp === 0 || isNaN(rp)) {
-            document.getElementById('outSwapUsdt').value = "0.00";
-        } else {
-            // Tampilkan 2 angka desimal
-            document.getElementById('outSwapUsdt').value = usdtDapat.toFixed(2);
-        }
-    };
-
-    window.eksekusiSwapUsdt = async () => {
-        let rp = parseInt(document.getElementById('inpSwapIdr').value) || 0;
-        let pin = document.getElementById('inpSwapUsdtPin').value;
-        let hargaUsdt = window.usdtPriceRp || 15500;
-        
-        if(rp < 10000) return window.showToast("Minimal Swap Rp 10.000");
-        if(rp > (mySaldoRupiah || 0)) return window.showToast("Saldo Rupiah tidak cukup!");
-        if(pin !== myPin) return window.showToast("PIN Transaksi Salah!");
-
-        let estimasiUsdt = rp / hargaUsdt;
-        let konfirmasi = `Tukar Rp ${rp.toLocaleString('id-ID')} menjadi ${estimasiUsdt.toFixed(2)} USDT?\n\nKurs Pasar Live: Rp ${hargaUsdt.toLocaleString('id-ID')} / USDT\nLanjutkan?`;
-        
-        if(!confirm(konfirmasi)) return;
-
-        let btn = document.getElementById('btnEksekusiSwap');
-        btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES SWAP..."; btn.disabled = true;
-
-        try {
-            mySaldoRupiah -= rp;
-            window.mySaldoUsdt = (window.mySaldoUsdt || 0) + estimasiUsdt;
-            
-            await updateDoc(doc(db, "Akun_Publik", docId), {
-                saldo_rupiah: mySaldoRupiah,
-                saldo_usdt: window.mySaldoUsdt
-            });
-            localStorage.setItem("cisSaldoRp", mySaldoRupiah);
-
-            await addDoc(collection(db, "Mutasi_Mining"), { 
-                email: myEmail, jenis: "OUT", 
-                deskripsi: `SWAP: Beli ${estimasiUsdt.toFixed(2)} USDT`, 
-                nominal: rp, timestamp_local: Date.now() 
-            });
-
-            window.showToast(`SWAP BERHASIL! +${estimasiUsdt.toFixed(2)} USDT Masuk ke Dompet.`);
-            document.getElementById('inpSwapIdr').value = "";
-            document.getElementById('inpSwapUsdtPin').value = "";
-            window.closeWalletModal("modalSwapUsdt");
-            updateUI();
-            
-        } catch(e) {
-            alert("Gagal memproses Swap. Cek koneksi server.");
-        }
-        btn.innerHTML = "<i class='fa-solid fa-bolt'></i> SWAP SEKARANG"; btn.disabled = false;
-    };
-    // --- END MESIN SWAP ---
+		  
 
 	// --- START: LOGIKA TRANSAKSI SUPER PPOB & HIBURAN ---
     window.ubahFormPpob = () => {
@@ -3455,11 +3320,8 @@
         const nominal = dataSplit[0]; // Biarkan tetap menjadi teks (Tidak dipaksa jadi angka)
         const hargaIdr = Number(dataSplit[1]); // Hanya harga yang dipaksa jadi angka
 
-        // Kalkulasi Konversi Harga IDR ke USDT
-        let kursUsdt = window.usdtPriceRp || 15500;
-        let hargaUsdt = hargaIdr / kursUsdt;
-
-        if((window.mySaldoUsdt || 0) < hargaUsdt) return msg('msgPpob', "Saldo USDT Anda tidak mencukupi! Silakan Swap IDR ke USDT terlebih dahulu.", "error");
+        // Pengecekan Saldo PPOB Murni (Hasil Staking)
+        if((mySaldoPpob || 0) < hargaIdr) return msg('msgPpob', "Saldo PPOB Anda tidak mencukupi! Silakan kunci aset (Staking) terlebih dahulu.", "error");
 
         btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES...";
 
@@ -3472,17 +3334,17 @@
                 urlBuktiQris = await window.kompresGambarKeBase64(fileQris, 650, 0.6);
             }
 
-            // 1. Potong Saldo USDT secara presisi
-            window.mySaldoUsdt -= hargaUsdt;
-            await updateDoc(doc(db, "Akun_Publik", docId), { saldo_usdt: window.mySaldoUsdt });
+            // 1. Potong Saldo PPOB (Rupiah) secara presisi
+            mySaldoPpob -= hargaIdr;
+            await updateDoc(doc(db, "Akun_Publik", docId), { saldo_ppob: mySaldoPpob });
             updateUI();
 
-            // 2. Catat Mutasi User (Tampilkan potongan dalam satuan USDT)
+            // 2. Catat Mutasi User
             await addDoc(collection(db, "Mutasi_Mining"), { 
                 email: myEmail, 
                 jenis: "OUT", 
-                deskripsi: `Beli ${jenis} ${nominal.toLocaleString('id-ID')} (${target})`, 
-                nominal: hargaUsdt, 
+                deskripsi: `PPOB: Beli ${jenis} ${nominal} (${target})`, 
+                nominal: hargaIdr, 
                 timestamp_local: Date.now() 
             });
 
