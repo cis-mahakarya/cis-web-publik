@@ -3629,6 +3629,12 @@
                     kecepatan_hash: mySpeed, 
                     biaya_aktivasi_current: biayaAktivasiBerikutnya
                 });
+
+				// Update memori lokal agar validasi VIP (PPOB/Staking) langsung mengenali pembelian baru ini
+                if(window.myProfileData) {
+                    window.myProfileData.daftar_mesin = garasiMesin;
+                }
+				
                 // =========================================================
                 let kodeSensor = kodeTokenTerpilih.substring(0, 4) + "-****";
                 transaction.set(doc(collection(db, "Mutasi_Mining")), { email: myEmail, jenis: "IN", deskripsi: `Add ${formatHashrateCIS(speedTambah)} via Token ${kodeSensor}`, nominal: hargaPaket, timestamp_local: Date.now() });
@@ -5696,11 +5702,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 return { lolos: false, pesan: "Masa Aktif Akun (REG) habis! Silakan perpanjang." };
             }
 
-            // A. Cek Total Pembelian Pribadi
-            let totalBeliPribadi = window.myProfileData.total_pembelian_mesin || 0;
-            if (totalBeliPribadi === 0 && window.myProfileData.daftar_mesin) {
-                window.myProfileData.daftar_mesin.forEach(m => { 
-                    if (m.nominal_beli) totalBeliPribadi += Number(m.nominal_beli); 
+            // A. Cek Total Pembelian Pribadi secara Real-Time (Akumulasi Garasi)
+            let totalBeliPribadi = 0;
+            if (window.myProfileData.daftar_mesin && window.myProfileData.daftar_mesin.length > 0) {
+                window.myProfileData.daftar_mesin.forEach(m => {
+                    if (m.nominal_beli) totalBeliPribadi += Number(m.nominal_beli);
                 });
             }
 
