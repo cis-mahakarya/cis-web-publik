@@ -825,6 +825,7 @@
             <div class='menu-box' onclick='window.openNetworkModal()' style='border-color:#3498db;'><i class='fa-solid fa-sitemap' style='color:#3498db;'></i><span data-i18n='menuNetwork'>Network Tree</span></div>
             <div class='menu-box' onclick='window.openModalDonasi()' style='border-color:#1abc9c;'><i class='fa-solid fa-hand-holding-heart' style='color:#1abc9c;'></i><span>CIS Charity</span></div>
             <div class='menu-box' onclick='window.bukaRaporProfit()' style='border-color:#a855f7;'><i class='fa-solid fa-chart-simple' style='color:#a855f7;'></i><span>Mutasi Profit</span></div>
+            <div id='menuStakingDash' class='menu-box' onclick='window.openStakingModal()' style='display:none; border-color:#facc15;'><i class='fa-solid fa-piggy-bank' style='color:#facc15;'></i><span>Staking</span></div>
           </div>
 
           <div class='global-stats-container'>
@@ -5451,11 +5452,13 @@
                   const menuTim = document.getElementById('menuAkuntansiTeam');
                   const menuPortalMaster = document.getElementById('menuPortalMaster'); // KONEKSI PORTAL
                   const menuStaking = document.getElementById('menuStakingSidebar');
+                  const menuStakingDash = document.getElementById('menuStakingDash');
                   
                   if (data.role && data.role.includes("TIM")) {
                       if (menuTim) menuTim.style.display = 'flex';
                       if (menuPortalMaster) menuPortalMaster.style.display = window.IS_PORTAL_TEAM_ACTIVE ? 'flex' : 'none'; // DIKONTROL DARI PUSAT
                       if (menuStaking) menuStaking.style.display = 'none'; // Gembok mati Staking untuk Tim
+                      if (menuStakingDash) menuStakingDash.style.display = 'none';
                       
                       // KAWAT BERDURI (LOCKDOWN): Matikan Fitur Pribadi untuk TIM
                       let menuUpDash = document.getElementById('menuUpgradeDash');
@@ -5853,11 +5856,15 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         window.evaluasiAksesVIPLayanan = async () => {
             const menuPpob = document.getElementById('menuPpobSidebar');
             const menuSwap = document.getElementById('menuSwapUsdtSidebar');
+            const menuStakingSide = document.getElementById('menuStakingSidebar');
+            const menuStakingDash = document.getElementById('menuStakingDash');
             let isTim = (window.myProfileData && window.myProfileData.role && window.myProfileData.role.includes("TIM"));
             
             // Menu SELALU TAMPIL asalkan Master Pusat MENG-ON-KAN nya
-            if (menuSwap) menuSwap.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim) ? 'none' : 'flex';
+            if (menuSwap) menuSwap.style.display = (!window.GLOBAL_PPOB_ACTIVE || isTim) ? 'none' : 'flex';
             if (menuPpob) menuPpob.style.display = (!window.GLOBAL_PPOB_ACTIVE) ? 'none' : 'flex';
+            if (menuStakingSide) menuStakingSide.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim) ? 'none' : 'flex';
+            if (menuStakingDash) menuStakingDash.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim) ? 'none' : 'flex';
 
             let hasil = await window.cekSyaratVIP();
             let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
