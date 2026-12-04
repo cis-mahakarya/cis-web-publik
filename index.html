@@ -5683,7 +5683,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         window.SYARAT_MIN_SPEED_PPOB = 0;
         window.GLOBAL_PPOB_ACTIVE = false;
         window.GLOBAL_STAKING_ACTIVE = false;
-        
+		window.REQ_2_REFERRAL_PPOB = true; // Default aktif
+		
         window.banyakDownlineValid = 0; 
 
         // 1. FUNGSI PENGECEKAN SYARAT VIP (REAL-TIME)
@@ -5707,6 +5708,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 return { lolos: false, pesan: `Wajib Upgrade Speed min. Rp ${window.SYARAT_MIN_SPEED_PPOB.toLocaleString('id-ID')}!` };
             }
 
+			// Jika Master Pusat mematikan syarat 2 referral, otomatis lolos!
+            if (!window.REQ_2_REFERRAL_PPOB) {
+                return { lolos: true, waktuAksesPPOB: Date.now() + 86400000, jumlahRef: 0 };
+            }
+			
             // B. Cek Pasukan (Downline Valid) - Langsung ke Database (Tanpa Cache 30 detik)
             let downlineLolos = 0;
             try {
@@ -5818,7 +5824,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 window.PPOB_AUTO_API = d.is_auto_api === true; 
                 window.GLOBAL_PPOB_ACTIVE = d.is_active === true;
                 window.SYARAT_MIN_SPEED_PPOB = d.min_beli_speed || 0;
-
+				window.REQ_2_REFERRAL_PPOB = d.req_2_referral !== false; // Menarik status saklar dari master
+				
                 // RENDER MENU DROPDOWN SECARA DINAMIS
                 const sel = document.getElementById('ppobJenis');
                 if (sel) {
