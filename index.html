@@ -5877,13 +5877,33 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             if(rp > (mySaldoRupiah || 0)) return window.showToast("Saldo Rupiah tidak cukup!");
             if(pin !== myPin) return window.showToast("PIN Transaksi Salah!");
 
-            let confirmMsg = `Anda akan mengunci Rp ${rp.toLocaleString('id-ID')} selama 30 Hari.\n\nSistem mencatat kontrak Anda sebagai: ${(rp/harga).toFixed(6)} VRSC.\nNanti saat cair, Rupiah Anda mengikuti harga VRSC 30 hari ke depan (Bisa naik/turun).\n\nLanjutkan?`;
-            if(!confirm(confirmMsg)) return;
-
             let btn = document.getElementById('btnProsesStaking');
             btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES..."; btn.disabled = true;
 
             try {
+                // --- PROTEKSI KUOTA GLOBAL STAKING ---
+                const snapStaking = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
+                let totalTerkunciSaatIni = 0;
+                snapStaking.forEach(d => {
+                    totalTerkunciSaatIni += (d.data().modal_idr || 0);
+                });
+
+                // Default Limit 10 Juta (Bisa dikembangkan nanti agar ditarik dari Firebase)
+                let limitGlobal = window.KUOTA_GLOBAL_STAKING || 10000000; 
+                
+                if ((totalTerkunciSaatIni + rp) > limitGlobal) {
+                    window.showToast(`GAGAL: Kuota Global Staking Penuh! Sisa kuota saat ini: Rp ${(limitGlobal - totalTerkunciSaatIni).toLocaleString('id-ID')}`);
+                    btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
+                    return;
+                }
+                // --- END PROTEKSI ---
+
+                let confirmMsg = `Anda akan mengunci Rp ${rp.toLocaleString('id-ID')} selama 30 Hari.\n\nSistem mencatat kontrak Anda sebagai: ${(rp/harga).toFixed(6)} VRSC.\nNanti saat cair, Rupiah Anda mengikuti harga VRSC 30 hari ke depan.\n\nLanjutkan?`;
+                if(!confirm(confirmMsg)) {
+                    btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
+                    return;
+                }
+
                 let lockedVrsc = rp / harga;
                 let tglCair = Date.now() + (30 * 86400000); // 30 Hari dari sekarang
 
