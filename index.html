@@ -5322,9 +5322,19 @@
           
           // BACA DURASI MESIN DARI DATABASE AWAL
           expTimeMesin = parseInt(localStorage.getItem("cisExpMesin")) || 0;
+          let akumulasiBeliMesin = 0; // Tambahan: Menghitung total beli mesin saat inisialisasi
+          
           if (d.daftar_mesin && d.daftar_mesin.length > 0) {
               expTimeMesin = Math.max(...d.daftar_mesin.map(m => m.expired_kontrak));
+              
+              // Akumulasi nilai beli dari semua mesin di database pengguna
+              d.daftar_mesin.forEach(m => {
+                  if (m.nominal_beli) akumulasiBeliMesin += Number(m.nominal_beli);
+              });
           }
+          
+          // Pastikan total pembelian tersimpan di profil lokal agar bisa dibaca oleh fungsi cekSyaratVIP
+          d.total_pembelian_mesin = akumulasiBeliMesin;
 
           mySaldoRupiah = d.saldo_rupiah || 0; edUser = d.edit_user || 0; edEmail = d.edit_email || 0;
           
