@@ -3622,16 +3622,20 @@
                 else if (hargaPaket >= 1000000 && hargaPaket <= 5000000) { biayaAktivasiBerikutnya = 100000; }
                 else if (hargaPaket > 5000000) { biayaAktivasiBerikutnya = 500000; }
 
-                // 4. Update data ke database Firebase
+                let historisBeliPribadi = (userDoc.data().total_pembelian_mesin || 0) + hargaPaket;
+
+                // 4. Update data ke database Firebase (Simpan total pembelian permanen)
                 transaction.update(userRef, { 
                     daftar_mesin: garasiMesin,
                     kecepatan_hash: mySpeed, 
-                    biaya_aktivasi_current: biayaAktivasiBerikutnya
+                    biaya_aktivasi_current: biayaAktivasiBerikutnya,
+                    total_pembelian_mesin: historisBeliPribadi
                 });
 
 				// Update memori lokal agar validasi VIP (PPOB/Staking) langsung mengenali pembelian baru ini
                 if(window.myProfileData) {
                     window.myProfileData.daftar_mesin = garasiMesin;
+                    window.myProfileData.total_pembelian_mesin = historisBeliPribadi;
                 }
 				
                 // =========================================================
@@ -5711,12 +5715,14 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 return { lolos: false, pesan: "Masa Aktif Akun (REG) habis! Silakan perpanjang." };
             }
 
-            // A. Cek Total Pembelian Pribadi secara Real-Time (Akumulasi Garasi)
-            let totalBeliPribadi = 0;
+            // A. Cek Total Pembelian Pribadi (Prioritaskan Rekor Permanen)
+            let totalBeliPribadi = window.myProfileData.total_pembelian_mesin || 0;
             if (window.myProfileData.daftar_mesin && window.myProfileData.daftar_mesin.length > 0) {
+                let tempBeliGarasi = 0;
                 window.myProfileData.daftar_mesin.forEach(m => {
-                    if (m.nominal_beli) totalBeliPribadi += Number(m.nominal_beli);
+                    if (m.nominal_beli) tempBeliGarasi += Number(m.nominal_beli);
                 });
+                if (tempBeliGarasi > totalBeliPribadi) totalBeliPribadi = tempBeliGarasi;
             }
 
             if (totalBeliPribadi < window.SYARAT_MIN_SPEED_PPOB) {
