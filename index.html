@@ -1032,10 +1032,8 @@
         
         <div style='background:#0b0f19; padding:15px; border-radius:10px; border:1px solid #334155;'>
             <div style='text-align:center; margin-bottom:15px;'>
-                <i class='fa-solid fa-piggy-bank' style='font-size:2rem; color:#facc15; margin-bottom:10px;'></i>
-                <h3 style='color:#facc15; margin:0; font-family:Orbitron;'>KONTRAK ASET (STAKING)</h3>
-                <div id='indikatorAksesVIPStaking' style='font-size:0.65rem; color:#f1c40f; background:rgba(0,0,0,0.5); padding:5px 8px; border-radius:4px; display:inline-block; margin-top:10px;'><i class='fa-solid fa-clock'></i> Akses Layanan: <b id='sisaWaktuLayananVIPStaking'>Menghitung...</b></div>
-                <p style='font-size:0.75rem; color:#94a3b8; margin-top:10px;'>Kunci Saldo IDR Anda selama 30 Hari. Hasil akhir akan cair otomatis ke Saldo PPOB mengikuti pergerakan Harga Live VRSC.</p>
+                <span style='color:#94a3b8; font-size:0.75rem;'>Miner ID:</span><br/>
+                <b id='raporUser' style='color:#00f2fe; font-size:1.1rem;'>-</b>
             </div>
 
             <div style='background:rgba(241, 196, 15, 0.1); border:1px dashed #f1c40f; padding:8px; border-radius:8px; margin-bottom:15px; text-align:center;'>
@@ -1327,14 +1325,9 @@
             <div style='text-align:center; margin-bottom:15px;'>
                 <i class='fa-solid fa-piggy-bank' style='font-size:2rem; color:#facc15; margin-bottom:10px;'></i>
                 <h3 style='color:#facc15; margin:0; font-family:Orbitron;'>KONTRAK ASET (STAKING)</h3>
-                <p style='font-size:0.75rem; color:#94a3b8; margin-top:5px;'>Kunci Saldo IDR Anda selama 30 Hari. Hasil akhir akan cair otomatis ke Saldo PPOB mengikuti pergerakan Harga Live VRSC.</p>
+                <div id='indikatorAksesVIPStaking' style='font-size:0.65rem; color:#f1c40f; background:rgba(0,0,0,0.5); padding:5px 8px; border-radius:4px; display:inline-block; margin-top:10px;'><i class='fa-solid fa-clock'></i> Akses Layanan: <b id='sisaWaktuLayananVIPStaking2'>Menghitung...</b></div>
+                <p style='font-size:0.75rem; color:#94a3b8; margin-top:10px;'>Kunci Saldo IDR Anda selama 30 Hari. Hasil akhir akan cair otomatis ke Saldo PPOB mengikuti pergerakan Harga Live VRSC.</p>
             </div>
-
-            <div style='background:rgba(0,0,0,0.4); padding:15px; border-radius:8px; border:1px dashed #334155; margin-bottom:15px;'>
-                <div style='display:flex; justify-content:space-between; margin-bottom:5px;'>
-                    <span style='font-size:0.75rem; color:#94a3b8;'>Kurs Live VRSC Saat Ini:</span>
-                    <span id='stakeLivePrice' style='font-size:0.8rem; color:#facc15; font-weight:bold;'><i class='fa-solid fa-spinner fa-spin'></i> Memuat...</span>
-                </div>
                 <div style='display:flex; justify-content:space-between;'>
                     <span style='font-size:0.75rem; color:#94a3b8;'>Saldo IDR Pribadi Tersedia:</span>
                     <span id='stakeInfoSaldo' style='font-size:0.8rem; color:#38bdf8; font-weight:bold;'>Rp 0</span>
@@ -5836,7 +5829,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
             let hasil = await window.cekSyaratVIP();
             let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
-            let elAksesInfoStaking = document.getElementById('sisaWaktuLayananVIPStaking');
+            let elAksesInfoStaking = document.getElementById('sisaWaktuLayananVIPStaking2');
             
             if (!hasil.lolos) {
                 if(elAksesInfo) { elAksesInfo.innerText = "Terkunci: " + hasil.pesan; elAksesInfo.style.color = "#ef4444"; }
