@@ -705,7 +705,7 @@
         <li onclick='window.openScreen("screen-profile", this)'><i class='fa-solid fa-user-shield'></i> <span data-i18n='menuProfile'>My Profile</span></li>
         <li onclick='window.openHargaPasar()'><i class='fa-solid fa-tags'></i> <span data-i18n='menuHarga'>Harga Pasar</span></li>
         
-        <li id='menuPpobSidebar' onclick='window.openWalletModal("modalPPOB"); window.toggleSidebar();' style='display:none; color:#2ecc71;'><i class='fa-solid fa-mobile-screen-button'></i> <span>Pulsa & Listrik</span></li>
+        <li id='menuPpobSidebar' onclick='window.bukaMenuPPOB()' style='display:none; color:#2ecc71;'><i class='fa-solid fa-mobile-screen-button'></i> <span>Pulsa & Listrik</span></li>
         
         <li id='menuStakingSidebar' onclick='window.openStakingModal(); window.toggleSidebar();' style='display:none; color:#facc15;'><i class='fa-solid fa-piggy-bank'></i> <span>Staking (Kunci Saldo)</span></li>
 
@@ -5773,12 +5773,14 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 // VALIDASI SYARAT AKTIF SPEED MINING / MASA TENGGANG
                 let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
                 if (currentExpMesin < Date.now() || mySpeed <= 0) {
-                    return window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses PPOB & Staking.");
+                    window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses fitur ini.");
+                    return; // Hentikan eksekusi
                 }
                 
                 let hasil = await window.cekSyaratVIP();
                 if (!hasil.lolos) {
-                    return window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
+                    window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
+                    return; // Hentikan eksekusi
                 } else {
                     // Paksa update teks visualnya agar tidak nyangkut pesan "Memuat data..."
                     let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
@@ -5791,6 +5793,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     }
                 }
             }
+            // Lanjutkan membuka modal jika lolos atau bukan modal VIP
             originalOpenWalletModal(id);
         };
 
@@ -5881,6 +5884,19 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 window.AUTO_P2P_ACTIVE = false;
             }
         });
+
+		window.bukaMenuPPOB = async () => {
+            let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
+            if (currentExpMesin < Date.now() || mySpeed <= 0) {
+                return window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses PPOB.");
+            }
+            let hasil = await window.cekSyaratVIP();
+            if (!hasil.lolos) {
+                return window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
+            }
+            window.toggleSidebar(); // Tutup sidebar dulu
+            window.openWalletModal('modalPPOB'); // Baru buka modal
+        };
 		
         window.openStakingModal = () => {
             window.closeWalletModal('modalPPOB'); // Tutup modal lain jika terbuka
