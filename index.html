@@ -6110,10 +6110,24 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
         window.hitungKasNyataAdmin = async () => {
             try {
-                // 1. Hitung Total Uang Nyata Masuk ke Rekening Team Admin (P2P Selesai)
-                let totalUangMasukP2P = 0;
+                // 1. Hitung Uang Nyata Masuk HANYA dari Penjualan Brankas Master (Tim Admin)
+                let totalUangMasukMaster = 0;
                 const snapP2P = await getDocs(query(collection(db, "P2P_Order"), where("status", "==", "SELESAI")));
-                snapP2P.forEach(d => { totalUangMasukP2P += Number(d.data().total_harga || 0); });
+                snapP2P.forEach(d => {
+                    let o = d.data();
+                    if (o.sumber_dana === "MASTER") {
+                        totalUangMasukMaster += Number(o.total_harga || 0);
+                    }
+                });
+
+                // Fallback: Cek juga dari Laporan Setoran Tim yang sudah DISETUJUI Pusat
+                let totalSetoranLunas = 0;
+                const snapSetor = await getDocs(query(collection(db, "Laporan_Setoran"), where("status", "==", "DISETUJUI")));
+                snapSetor.forEach(d => { totalSetoranLunas += Number(d.data().nominal || 0); });
+
+                // Gunakan nilai kas nyata tertinggi yang terverifikasi masuk ke sistem Pusat
+                // (Dari P2P Master: 70% adalah Hak Pusat, 50% disimpan sebagai Profit Mutlak Owner, 20% untuk Cadangan Staking/PPOB)
+                let basisKasMaster = Math.max(totalUangMasukMaster * 0.20, totalSetoranLunas * 0.30);
 
                 // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses & Pending)
                 let totalUangKeluarPPOB = 0;
@@ -6130,9 +6144,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 const snapStk = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
                 snapStk.forEach(d => { totalModalStakingAktif += Number(d.data().modal_idr || 0); });
 
-                // Alokasi cadangan aman untuk menopang Staking/PPOB (30% dari uang nyata P2P yang masuk)
-                let alokasiCadanganKas = Math.floor(totalUangMasukP2P * 0.30);
-                window.surplusKasNyataAdmin = Math.max(0, alokasiCadanganKas - totalUangKeluarPPOB - totalModalStakingAktif);
+                // Surplus kas nyata yang aman untuk membagikan profit kenaikan Staking
+                window.surplusKasNyataAdmin = Math.max(0, Math.floor(basisKasMaster - totalUangKeluarPPOB - totalModalStakingAktif));
             } catch (e) {
                 window.surplusKasNyataAdmin = 0;
             }
