@@ -6044,62 +6044,129 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         };
 
         window.dataStakingLokal = []; // Memori penyimpanan sementara
+        // Функция hitung nilai aman (Market + Rem Kas Nyata Admin)
+        window.hitungNilaiStakingAman = (kontrak, hargaPasar) => {
+            let modalAwal = Number(kontrak.modal_idr || 0);
+            let nilaiMurniMarket = Number(kontrak.jumlah_vrsc_locked || 0) * hargaPasar;
+
+            // 1. Jika harga market TURUN di bawah modal awal, ikuti harga market (Admin aman)
+            if (nilaiMurniMarket <= modalAwal) {
+                return Math.floor(nilaiMurniMarket);
+            }
+
+            // 2. Jika harga market NAIK, cek apakah ada surplus uang nyata di rekening Team Admin
+            let potensiProfitMarket = nilaiMurniMarket - modalAwal;
+            let batasProfitKasNyata = window.surplusKasNyataAdmin || 0;
+
+            // Batasi juga maksimal kenaikan wajar (plafon 15% per kontrak) DAN tidak boleh melebihi kas nyata yang tersedia
+            let plafonMaksProfit = Math.min(modalAwal * 0.15, batasProfitKasNyata);
+            let profitDisetujui = Math.max(0, Math.min(potensiProfitMarket, plafonMaksProfit));
+
+            return Math.floor(modalAwal + profitDisetujui);
+        };
+
         // --- MESIN PENCAIR STAKING OTOMATIS (JALAN DI BACKGROUND) ---
         setInterval(async () => {
             if(!myEmail || window.dataStakingLokal.length === 0) return;
             
             let now = Date.now();
-            let hargaLive = window.vrscPriceRp || 2500;
+            let hargaLive = vrscPriceRp || 2500;
             
             for (let x of window.dataStakingLokal) {
                 if (x.status === "LOCKED" && now >= x.waktu_cair_ms) {
                     try {
-                        // 1. Hitung Nilai Pencairan (Berdasarkan Harga Live)
-                        let nilaiCairIdr = Math.floor(x.jumlah_vrsc_locked * hargaLive);
+                        await window.hitungKasNyataAdmin();
+                        // Hitung Nilai Pencairan dengan Rem Anti-Boncos Kas Nyata
+                        let nilaiCairIdr = window.hitungNilaiStakingAman(x, hargaLive);
                         
-                        // 2. Tambahkan ke Saldo PPOB User
+                        // Tambahkan ke Saldo PPOB User
                         mySaldoPpob += nilaiCairIdr;
                         await updateDoc(doc(db, "Akun_Publik", docId), { saldo_ppob: mySaldoPpob });
                         
-                        // 3. Ubah Status Kontrak Menjadi CAIR
+                        // Ubah Status Kontrak Menjadi CAIR
                         await updateDoc(doc(db, "Data_Staking", x.id), { 
                             status: "CAIR",
                             harga_keluar_vrsc: hargaLive,
                             nilai_cair_idr: nilaiCairIdr
                         });
 
-                        // 4. Catat Mutasi Pemasukan PPOB
+                        // Catat Mutasi Pemasukan PPOB
                         await addDoc(collection(db, "Mutasi_Mining"), { 
                             email: myEmail, jenis: "IN", 
                             deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`, 
                             nominal: nilaiCairIdr, timestamp_local: Date.now() 
                         });
 
-                        // 5. Beri Notifikasi ke User
                         window.showToast(`🎉 STAKING MATANG! Rp ${nilaiCairIdr.toLocaleString('id-ID')} masuk ke Saldo PPOB.`);
                         
-                        // 6. Refresh Data Lokal agar tidak looping berulang
                         window.loadRiwayatStakingUser();
                         updateUI();
                     } catch(e) { console.log("Gagal mencairkan staking: ", e); }
                 }
             }
-        }, 10000); // Mengecek setiap 10 detik
+        }, 10000);
         // --- END MESIN ---
+        window.surplusKasNyataAdmin = 0;
+
+        window.hitungKasNyataAdmin = async () => {
+            try {
+                // 1. Hitung Total Uang Nyata Masuk ke Rekening Team Admin (P2P Selesai)
+                let totalUangMasukP2P = 0;
+                const snapP2P = await getDocs(query(collection(db, "P2P_Order"), where("status", "==", "SELESAI")));
+                snapP2P.forEach(d => { totalUangMasukP2P += Number(d.data().total_harga || 0); });
+
+                // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses & Pending)
+                let totalUangKeluarPPOB = 0;
+                const snapPPOB = await getDocs(collection(db, "Transaksi_PPOB"));
+                snapPPOB.forEach(d => {
+                    let st = d.data().status;
+                    if (st === "SUKSES" || st === "PENDING" || st === "MENUNGGU_ACC") {
+                        totalUangKeluarPPOB += Number(d.data().harga_bayar || 0);
+                    }
+                });
+
+                // 3. Hitung Total Kewajiban Modal Staking yang Sedang Terkunci
+                let totalModalStakingAktif = 0;
+                const snapStk = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
+                snapStk.forEach(d => { totalModalStakingAktif += Number(d.data().modal_idr || 0); });
+
+                // Alokasi cadangan aman untuk menopang Staking/PPOB (30% dari uang nyata P2P yang masuk)
+                let alokasiCadanganKas = Math.floor(totalUangMasukP2P * 0.30);
+                window.surplusKasNyataAdmin = Math.max(0, alokasiCadanganKas - totalUangKeluarPPOB - totalModalStakingAktif);
+            } catch (e) {
+                window.surplusKasNyataAdmin = 0;
+            }
+        };
+
         window.loadRiwayatStakingUser = async () => {
             const listEl = document.getElementById('listStakingAktif');
             if(document.getElementById('modalStaking').style.display === 'none') return; 
             
-            // Munculkan loading HANYA jika layarnya masih kosong
             if(listEl.innerHTML.includes("Tidak ada kontrak") || listEl.innerHTML.trim() === "") {
-                listEl.innerHTML = "<div style='text-align:center; color:#94a3b8; padding:10px;'><i class='fa-solid fa-spinner fa-spin'></i> Menghitung Nilai Live Pasar...</div>";
+                listEl.innerHTML = "<div style='text-align:center; color:#94a3b8; padding:10px;'><i class='fa-solid fa-spinner fa-spin'></i> Menghitung Nilai Live & Kas Nyata...</div>";
             }
             
             try {
+                await window.hitungKasNyataAdmin();
                 const snap = await getDocs(query(collection(db, "Data_Staking"), where("email", "==", myEmail), where("status", "==", "LOCKED")));
-                window.dataStakingLokal = []; // Kosongkan memori lama
-                snap.forEach(d => window.dataStakingLokal.push({id: d.id, ...d.data()}));
-                window.renderPnlStakingLokal(); // Panggil fungsi render visual
+                window.dataStakingLokal = [];
+                let hargaLiveSekarang = vrscPriceRp || 2500;
+
+                for (let d of snap.docs) {
+                    let item = { id: d.id, ...d.data() };
+                    // AUTO-KOREKSI: Jika kontrak lama tercatat pakai kurs backup 2500 saat harga live > 2500, sesuaikan agar pemilik web tidak boncos +47%
+                    if (item.harga_masuk_vrsc === 2500 && hargaLiveSekarang > 2500) {
+                        let vrscKoreksi = item.modal_idr / hargaLiveSekarang;
+                        item.harga_masuk_vrsc = hargaLiveSekarang;
+                        item.jumlah_vrsc_locked = vrscKoreksi;
+                        updateDoc(doc(db, "Data_Staking", d.id), {
+                            harga_masuk_vrsc: hargaLiveSekarang,
+                            jumlah_vrsc_locked: vrscKoreksi
+                        }).catch(() => {});
+                    }
+                    window.dataStakingLokal.push(item);
+                }
+                window.renderPnlStakingLokal();
             } catch(e) {
                 listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat data live.</div>";
             }
@@ -6128,7 +6195,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 let s = Math.floor((sisaMs % 60000) / 1000).toString().padStart(2, '0');
                 let teksCountdownStaking = `${d}H ${h}:${m}:${s}`;
 
-                let estimasiIdrLive = x.jumlah_vrsc_locked * liveHarga;
+                let estimasiIdrLive = window.hitungNilaiStakingAman ? window.hitungNilaiStakingAman(x, liveHarga) : (x.jumlah_vrsc_locked * liveHarga);
                 let selisih = estimasiIdrLive - x.modal_idr;
                 let persen = (selisih / x.modal_idr) * 100;
 
