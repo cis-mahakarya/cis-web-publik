@@ -5907,9 +5907,17 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             } else { window.GLOBAL_PPOB_ACTIVE = false; window.evaluasiAksesVIPLayanan(); }
         });
 
+        window.PERSEN_CADANGAN_P2P_STAKING = 20;
+        window.PERSEN_CADANGAN_SETOR_STAKING = 30;
+        window.PLAFON_MAKS_PROFIT_STAKING = 15;
+
         onSnapshot(query(collection(db, "System_Config"), where("tipe", "==", "STAKING_STATUS")), (snap) => {
             if(!snap.empty) {
-                window.GLOBAL_STAKING_ACTIVE = snap.docs[0].data().is_active === true;
+                let dStk = snap.docs[0].data();
+                window.GLOBAL_STAKING_ACTIVE = dStk.is_active === true;
+                window.PERSEN_CADANGAN_P2P_STAKING = dStk.persen_cadangan_kas !== undefined ? Number(dStk.persen_cadangan_kas) : 20;
+                window.PERSEN_CADANGAN_SETOR_STAKING = dStk.persen_cadangan_setoran !== undefined ? Number(dStk.persen_cadangan_setoran) : 30;
+                window.PLAFON_MAKS_PROFIT_STAKING = dStk.plafon_profit_kontrak !== undefined ? Number(dStk.plafon_profit_kontrak) : 15;
                 window.evaluasiAksesVIPLayanan(); 
             } else { window.GLOBAL_STAKING_ACTIVE = false; window.evaluasiAksesVIPLayanan(); }
         });
@@ -6065,6 +6073,26 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             return Math.floor(modalAwal + profitDisetujui);
         };
 
+        window.hitungNilaiStakingAman = (kontrak, hargaPasar) => {
+            let modalAwal = Number(kontrak.modal_idr || 0);
+            let nilaiMurniMarket = Number(kontrak.jumlah_vrsc_locked || 0) * hargaPasar;
+
+            // 1. Jika harga market TURUN di bawah modal awal, ikuti harga market (Admin aman)
+            if (nilaiMurniMarket <= modalAwal) {
+                return Math.floor(nilaiMurniMarket);
+            }
+
+            // 2. Jika harga market NAIK, kunci kenaikan berdasarkan Surplus Kas Nyata & Plafon Master Pusat
+            let potensiProfitMarket = nilaiMurniMarket - modalAwal;
+            let batasProfitKasNyata = window.surplusKasNyataAdmin || 0;
+            let persenPlafon = (window.PLAFON_MAKS_PROFIT_STAKING !== undefined ? window.PLAFON_MAKS_PROFIT_STAKING : 15) / 100;
+
+            let plafonMaksProfit = Math.min(modalAwal * persenPlafon, batasProfitKasNyata);
+            let profitDisetujui = Math.max(0, Math.min(potensiProfitMarket, plafonMaksProfit));
+
+            return Math.floor(modalAwal + profitDisetujui);
+        };
+
         // --- MESIN PENCAIR STAKING OTOMATIS (JALAN DI BACKGROUND) ---
         setInterval(async () => {
             if(!myEmail || window.dataStakingLokal.length === 0) return;
@@ -6076,21 +6104,17 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 if (x.status === "LOCKED" && now >= x.waktu_cair_ms) {
                     try {
                         await window.hitungKasNyataAdmin();
-                        // Hitung Nilai Pencairan dengan Rem Anti-Boncos Kas Nyata
                         let nilaiCairIdr = window.hitungNilaiStakingAman(x, hargaLive);
                         
-                        // Tambahkan ke Saldo PPOB User
                         mySaldoPpob += nilaiCairIdr;
                         await updateDoc(doc(db, "Akun_Publik", docId), { saldo_ppob: mySaldoPpob });
                         
-                        // Ubah Status Kontrak Menjadi CAIR
                         await updateDoc(doc(db, "Data_Staking", x.id), { 
                             status: "CAIR",
                             harga_keluar_vrsc: hargaLive,
                             nilai_cair_idr: nilaiCairIdr
                         });
 
-                        // Catat Mutasi Pemasukan PPOB
                         await addDoc(collection(db, "Mutasi_Mining"), { 
                             email: myEmail, jenis: "IN", 
                             deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`, 
@@ -6151,6 +6175,52 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             }
         };
 
+        window.surplusKasNyataAdmin = 0;
+
+        window.hitungKasNyataAdmin = async () => {
+            try {
+                // 1. Hitung Uang Nyata Masuk HANYA dari Penjualan Brankas Master (Tim Admin)
+                let totalUangMasukMaster = 0;
+                const snapP2P = await getDocs(query(collection(db, "P2P_Order"), where("status", "==", "SELESAI")));
+                snapP2P.forEach(d => {
+                    let o = d.data();
+                    if (o.sumber_dana === "MASTER") {
+                        totalUangMasukMaster += Number(o.total_harga || 0);
+                    }
+                });
+
+                // Fallback: Cek juga dari Laporan Setoran Tim yang sudah DISETUJUI Pusat
+                let totalSetoranLunas = 0;
+                const snapSetor = await getDocs(query(collection(db, "Laporan_Setoran"), where("status", "==", "DISETUJUI")));
+                snapSetor.forEach(d => { totalSetoranLunas += Number(d.data().nominal || 0); });
+
+                // Gunakan persentase dinamis yang diatur dari Web Master Pusat
+                let pKasP2P = (window.PERSEN_CADANGAN_P2P_STAKING !== undefined ? window.PERSEN_CADANGAN_P2P_STAKING : 20) / 100;
+                let pKasSetor = (window.PERSEN_CADANGAN_SETOR_STAKING !== undefined ? window.PERSEN_CADANGAN_SETOR_STAKING : 30) / 100;
+                let basisKasMaster = Math.max(totalUangMasukMaster * pKasP2P, totalSetoranLunas * pKasSetor);
+
+                // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses & Pending)
+                let totalUangKeluarPPOB = 0;
+                const snapPPOB = await getDocs(collection(db, "Transaksi_PPOB"));
+                snapPPOB.forEach(d => {
+                    let st = d.data().status;
+                    if (st === "SUKSES" || st === "PENDING" || st === "MENUNGGU_ACC") {
+                        totalUangKeluarPPOB += Number(d.data().harga_bayar || 0);
+                    }
+                });
+
+                // 3. Hitung Total Kewajiban Modal Staking yang Sedang Terkunci
+                let totalModalStakingAktif = 0;
+                const snapStk = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
+                snapStk.forEach(d => { totalModalStakingAktif += Number(d.data().modal_idr || 0); });
+
+                // Surplus kas nyata yang aman untuk membagikan profit kenaikan Staking
+                window.surplusKasNyataAdmin = Math.max(0, Math.floor(basisKasMaster - totalUangKeluarPPOB - totalModalStakingAktif));
+            } catch (e) {
+                window.surplusKasNyataAdmin = 0;
+            }
+        };
+
         window.loadRiwayatStakingUser = async () => {
             const listEl = document.getElementById('listStakingAktif');
             if(document.getElementById('modalStaking').style.display === 'none') return; 
@@ -6167,7 +6237,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
                 for (let d of snap.docs) {
                     let item = { id: d.id, ...d.data() };
-                    // AUTO-KOREKSI: Jika kontrak lama tercatat pakai kurs backup 2500 saat harga live > 2500, sesuaikan agar pemilik web tidak boncos +47%
+                    // AUTO-KOREKSI: Sesuaikan kontrak lama yang tercatat dengan kurs backup 2500 agar pemilik web tidak boncos
                     if (item.harga_masuk_vrsc === 2500 && hargaLiveSekarang > 2500) {
                         let vrscKoreksi = item.modal_idr / hargaLiveSekarang;
                         item.harga_masuk_vrsc = hargaLiveSekarang;
