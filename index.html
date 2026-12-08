@@ -1350,6 +1350,7 @@
                         <button type='button' id='btnChart24H' onclick='window.muatChartStakingVRSC(1)' style='background:rgba(250, 204, 21, 0.2); border:1px solid #facc15; color:#facc15; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>24H</button>
                         <button type='button' id='btnChart7D' onclick='window.muatChartStakingVRSC(7)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>7D</button>
                     <button type='button' id='btnToggleSR' onclick='window.toggleSupportResistanceStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 8px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Support & Resistance'>S/R</button>
+					<button type='button' id='btnToggleMA' onclick='window.toggleMAStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 8px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Garis Tren MA'>MA</button>
 					</div>
                 </div>
 
@@ -6164,6 +6165,34 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 ctx.fillStyle = warna;
                 ctx.fillRect(centerX - (bodyW / 2), topBody, bodyW, heightBody);
             });
+
+            // Garis Tren Moving Average (MA-5) jika tombol MA diaktifkan
+            if (window.showMAStaking && candles.length >= 3) {
+                const periodeMA = 5;
+                ctx.save();
+                ctx.beginPath();
+                ctx.strokeStyle = "#facc15";
+                ctx.lineWidth = 1.8;
+                ctx.shadowColor = "rgba(250, 204, 21, 0.5)";
+                ctx.shadowBlur = 4;
+
+                let sudahMulai = false;
+                candles.forEach((c, i) => {
+                    let startIdx = Math.max(0, i - periodeMA + 1);
+                    let slice = candles.slice(startIdx, i + 1);
+                    let avg = slice.reduce((sum, item) => sum + item.close, 0) / slice.length;
+                    let cx = (i * slotW) + (slotW / 2);
+                    let cy = toY(avg);
+                    if (!sudahMulai) {
+                        ctx.moveTo(cx, cy);
+                        sudahMulai = true;
+                    } else {
+                        ctx.lineTo(cx, cy);
+                    }
+                });
+                ctx.stroke();
+                ctx.restore();
+            }
         };
 
 		window.showSupportResistanceStaking = false;
@@ -6191,6 +6220,26 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             }
             window.muatChartStakingVRSC(window.lastChartDaysStaking || 1);
         };
+
+		window.showMAStaking = false;
+
+        window.toggleMAStaking = () => {
+            window.showMAStaking = !window.showMAStaking;
+            const btn = document.getElementById('btnToggleMA');
+            if (btn) {
+                if (window.showMAStaking) {
+                    btn.style.background = "rgba(250, 204, 21, 0.2)";
+                    btn.style.borderColor = "#facc15";
+                    btn.style.color = "#facc15";
+                } else {
+                    btn.style.background = "transparent";
+                    btn.style.borderColor = "#475569";
+                    btn.style.color = "#94a3b8";
+                }
+            }
+            window.muatChartStakingVRSC(window.lastChartDaysStaking || 1);
+        };
+		
 		
         window.hitungEstimasiStaking = () => {
             let rp = parseFloat(document.getElementById('inpStakingRp').value) || 0;
