@@ -1349,7 +1349,8 @@
                     <div style='display:flex; gap:6px;'>
                         <button type='button' id='btnChart24H' onclick='window.muatChartStakingVRSC(1)' style='background:rgba(250, 204, 21, 0.2); border:1px solid #facc15; color:#facc15; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>24H</button>
                         <button type='button' id='btnChart7D' onclick='window.muatChartStakingVRSC(7)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>7D</button>
-                    </div>
+                    <button type='button' id='btnToggleSR' onclick='window.toggleSupportResistanceStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 8px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Support & Resistance'>S/R</button>
+					</div>
                 </div>
 
                 <div style='position:relative; width:100%; height:135px;'>
@@ -6116,6 +6117,30 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
             const toY = (val) => padTop + usableH - (((val - minP) / (maxP - minP)) * usableH);
 
+			if (window.showSupportResistanceStaking) {
+                let yHighLevel = toY(maxP);
+                let yLowLevel = toY(minP);
+
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1;
+
+                // Resistance (batas atas)
+                ctx.strokeStyle = "rgba(248, 113, 113, 0.75)";
+                ctx.beginPath();
+                ctx.moveTo(0, yHighLevel);
+                ctx.lineTo(w, yHighLevel);
+                ctx.stroke();
+
+                // Support (batas bawah)
+                ctx.strokeStyle = "rgba(74, 222, 128, 0.75)";
+                ctx.beginPath();
+                ctx.moveTo(0, yLowLevel);
+                ctx.lineTo(w, yLowLevel);
+                ctx.stroke();
+                ctx.restore();
+            }
+			
             candles.forEach((c, i) => {
                 let isBull = c.close >= c.open;
                 let warna = isBull ? "#22c55e" : "#ef4444";
@@ -6139,6 +6164,32 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 ctx.fillStyle = warna;
                 ctx.fillRect(centerX - (bodyW / 2), topBody, bodyW, heightBody);
             });
+        };
+
+		window.showSupportResistanceStaking = false;
+        window.lastChartDaysStaking = 1;
+
+        const origMuatChartStaking = window.muatChartStakingVRSC;
+        window.muatChartStakingVRSC = async (hari = 1) => {
+            window.lastChartDaysStaking = hari;
+            await origMuatChartStaking(hari);
+        };
+
+        window.toggleSupportResistanceStaking = () => {
+            window.showSupportResistanceStaking = !window.showSupportResistanceStaking;
+            const btn = document.getElementById('btnToggleSR');
+            if (btn) {
+                if (window.showSupportResistanceStaking) {
+                    btn.style.background = "rgba(56, 189, 248, 0.2)";
+                    btn.style.borderColor = "#38bdf8";
+                    btn.style.color = "#38bdf8";
+                } else {
+                    btn.style.background = "transparent";
+                    btn.style.borderColor = "#475569";
+                    btn.style.color = "#94a3b8";
+                }
+            }
+            window.muatChartStakingVRSC(window.lastChartDaysStaking || 1);
         };
 		
         window.hitungEstimasiStaking = () => {
