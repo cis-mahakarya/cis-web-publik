@@ -1344,7 +1344,7 @@
             <div style='background:rgba(11, 15, 25, 0.85); border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:15px; box-shadow:inset 0 0 15px rgba(0,0,0,0.6);'>
                 <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
                     <div style='font-size:0.75rem; font-family:Orbitron; color:#4ade80; font-weight:bold;'>
-                        <i class='fa-solid fa-chart-area'></i> VRSC / IDR <span id='chartPerubahanPersen' style='font-size:0.65rem; margin-left:4px;'>(Live)</span>
+                        <i class='fa-solid fa-chart-candlestick'></i> CANDLESTICK VRSC / IDR <span id='chartPerubahanPersen' style='font-size:0.65rem; margin-left:4px;'>(Live)</span>
                     </div>
                     <div style='display:flex; gap:6px;'>
                         <button type='button' id='btnChart24H' onclick='window.muatChartStakingVRSC(1)' style='background:rgba(250, 204, 21, 0.2); border:1px solid #facc15; color:#facc15; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>24H</button>
@@ -6019,8 +6019,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 }
             }
 
-            let prices = [];
             let basePrice = vrscPriceRp || 3600;
+            let rawCloses = [];
 
             try {
                 let simbolDan = String.fromCharCode(38);
@@ -6028,26 +6028,34 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 const res = await fetch(url);
                 const data = await res.json();
                 if (data && data.prices && data.prices.length > 2) {
-                    let step = Math.max(1, Math.floor(data.prices.length / 28));
+                    let step = Math.max(1, Math.floor(data.prices.length / 22));
                     for (let i = 0; i < data.prices.length; i += step) {
-                        prices.push(Number(data.prices[i][1]));
+                        rawCloses.push(Number(data.prices[i][1]));
                     }
-                    prices[prices.length - 1] = basePrice;
+                    rawCloses[rawCloses.length - 1] = basePrice;
                 }
             } catch (e) {}
 
-            // Fallback kurva dinamis jika API CoinGecko sedang limit agar grafik tetap tampil mulus
-            if (prices.length < 3) {
+            if (rawCloses.length < 3) {
                 let seed = Math.floor(Date.now() / 300000);
-                for (let i = 0; i < 24; i++) {
-                    let wave = Math.sin((i + seed) * 0.45) * (basePrice * 0.035) + Math.cos((i * 0.8) + seed) * (basePrice * 0.02);
-                    prices.push(Math.round(basePrice + wave));
+                for (let i = 0; i < 20; i++) {
+                    let wave = Math.sin((i + seed) * 0.5) * (basePrice * 0.04) + Math.cos((i * 0.9) + seed) * (basePrice * 0.025);
+                    rawCloses.push(Math.max(1, Math.round(basePrice + wave)));
                 }
-                prices[prices.length - 1] = basePrice;
+                rawCloses[rawCloses.length - 1] = basePrice;
             }
 
-            let minP = Math.min(...prices);
-            let maxP = Math.max(...prices);
+            // Bentuk data Candle (Open, High, Low, Close)
+            let candles = rawCloses.map((closeVal, idx) => {
+                let openVal = idx === 0 ? closeVal * 0.992 : rawCloses[idx - 1];
+                let spread = Math.max(basePrice * 0.012, Math.abs(closeVal - openVal) * 0.65);
+                let highVal = Math.max(openVal, closeVal) + spread;
+                let lowVal = Math.min(openVal, closeVal) - spread;
+                return { open: openVal, close: closeVal, high: highVal, low: lowVal };
+            });
+
+            let minP = Math.min(...candles.map(c => c.low));
+            let maxP = Math.max(...candles.map(c => c.high));
             if (minP === maxP) { minP = basePrice * 0.95; maxP = basePrice * 1.05; }
 
             let elLow = document.getElementById('chartLowRp');
@@ -6055,9 +6063,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             if (elLow) elLow.innerText = "Rp " + Math.floor(minP).toLocaleString('id-ID');
             if (elHigh) elHigh.innerText = "Rp " + Math.floor(maxP).toLocaleString('id-ID');
 
-            // Hitung persentase perubahan & sinyal keputusan Staking
-            let firstP = prices[0];
-            let lastP = prices[prices.length - 1];
+            let firstP = candles[0].open;
+            let lastP = candles[candles.length - 1].close;
             let diffPct = firstP > 0 ? (((lastP - firstP) / firstP) * 100).toFixed(2) : "0.00";
             let elPct = document.getElementById('chartPerubahanPersen');
             if (elPct) {
@@ -6086,12 +6093,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 }
             }
 
-            // Gambar Kurva Area di Canvas
             const w = canvas.width;
             const h = canvas.height;
             ctx.clearRect(0, 0, w, h);
 
-            // Garis Grid Horizontal
+            // Garis grid horizontal
             ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
             ctx.lineWidth = 1;
             for (let g = 1; g <= 3; g++) {
@@ -6102,56 +6108,37 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 ctx.stroke();
             }
 
-            const padTop = 14;
-            const padBot = 14;
+            const padTop = 12;
+            const padBot = 12;
             const usableH = h - padTop - padBot;
-            const stepX = w / (prices.length - 1);
+            const slotW = w / candles.length;
+            const bodyW = Math.max(4, Math.min(12, slotW * 0.55));
 
-            let points = prices.map((p, idx) => {
-                let x = idx * stepX;
-                let y = padTop + usableH - (((p - minP) / (maxP - minP)) * usableH);
-                return { x, y };
+            const toY = (val) => padTop + usableH - (((val - minP) / (maxP - minP)) * usableH);
+
+            candles.forEach((c, i) => {
+                let isBull = c.close >= c.open;
+                let warna = isBull ? "#22c55e" : "#ef4444";
+                let centerX = (i * slotW) + (slotW / 2);
+                let yHigh = toY(c.high);
+                let yLow = toY(c.low);
+                let yOpen = toY(c.open);
+                let yClose = toY(c.close);
+
+                // Sumbu / Wick (High - Low)
+                ctx.strokeStyle = warna;
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(centerX, yHigh);
+                ctx.lineTo(centerX, yLow);
+                ctx.stroke();
+
+                // Badan Lilin / Body (Open - Close)
+                let topBody = Math.min(yOpen, yClose);
+                let heightBody = Math.max(2, Math.abs(yClose - yOpen));
+                ctx.fillStyle = warna;
+                ctx.fillRect(centerX - (bodyW / 2), topBody, bodyW, heightBody);
             });
-
-            // Gradasi Area Bawah Kurva
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "rgba(74, 222, 128, 0.42)");
-            grad.addColorStop(0.6, "rgba(56, 189, 248, 0.15)");
-            grad.addColorStop(1, "rgba(11, 15, 25, 0.0)");
-
-            ctx.beginPath();
-            ctx.moveTo(points[0].x, h);
-            points.forEach(pt => ctx.lineTo(pt.x, pt.y));
-            ctx.lineTo(points[points.length - 1].x, h);
-            ctx.closePath();
-            ctx.fillStyle = grad;
-            ctx.fill();
-
-            // Garis Utama Menyala (Glowing Line)
-            ctx.beginPath();
-            ctx.moveTo(points[0].x, points[0].y);
-            for (let i = 1; i < points.length; i++) {
-                let xc = (points[i - 1].x + points[i].x) / 2;
-                let yc = (points[i - 1].y + points[i].y) / 2;
-                ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, xc, yc);
-            }
-            let lastPt = points[points.length - 1];
-            ctx.lineTo(lastPt.x, lastPt.y);
-            ctx.strokeStyle = "#4ade80";
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = "#4ade80";
-            ctx.shadowBlur = 8;
-            ctx.stroke();
-            ctx.shadowBlur = 0;
-
-            // Titik Harga Live di Ujung Kanan
-            ctx.beginPath();
-            ctx.arc(lastPt.x - 3, lastPt.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = "#facc15";
-            ctx.fill();
-            ctx.strokeStyle = "#0b0f19";
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
         };
 		
         window.hitungEstimasiStaking = () => {
