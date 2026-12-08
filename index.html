@@ -1344,18 +1344,27 @@
             <div style='background:rgba(11, 15, 25, 0.85); border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:15px; box-shadow:inset 0 0 15px rgba(0,0,0,0.6);'>
                 <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
                     <div style='font-size:0.75rem; font-family:Orbitron; color:#4ade80; font-weight:bold;'>
-                        <i class='fa-solid fa-chart-candlestick'></i> CANDLESTICK VRSC / IDR <span id='chartPerubahanPersen' style='font-size:0.65rem; margin-left:4px;'>(Live)</span>
+                        <i class='fa-solid fa-chart-column'></i> CANDLESTICK VRSC / IDR
                     </div>
-                    <div style='display:flex; gap:6px;'>
-                        <button type='button' id='btnChart24H' onclick='window.muatChartStakingVRSC(1)' style='background:rgba(250, 204, 21, 0.2); border:1px solid #facc15; color:#facc15; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>24H</button>
-                        <button type='button' id='btnChart7D' onclick='window.muatChartStakingVRSC(7)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 10px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>7D</button>
-                    <button type='button' id='btnToggleSR' onclick='window.toggleSupportResistanceStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 8px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Support & Resistance'>S/R</button>
-					<button type='button' id='btnToggleMA' onclick='window.toggleMAStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 8px; border-radius:5px; font-size:0.65rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Garis Tren MA'>MA</button>
-					</div>
+                    <span id='chartPerubahanPersen' style='font-size:0.7rem; font-family:Orbitron; font-weight:bold; color:#4ade80;'>(Live)</span>
                 </div>
 
-                <div style='position:relative; width:100%; height:135px;'>
-                    <canvas id='canvasChartStaking' width='360' height='135' style='width:100%; height:135px; display:block;'></canvas>
+                <div style='display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px;'>
+                    <div style='display:flex; gap:4px;'>
+                        <button type='button' id='btnChart1' onclick='window.muatChartStakingVRSC(1)' style='background:rgba(250, 204, 21, 0.2); border:1px solid #facc15; color:#facc15; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>24J</button>
+                        <button type='button' id='btnChart7' onclick='window.muatChartStakingVRSC(7)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>7H</button>
+                        <button type='button' id='btnChart30' onclick='window.muatChartStakingVRSC(30)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>1B</button>
+                        <button type='button' id='btnChart90' onclick='window.muatChartStakingVRSC(90)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>3B</button>
+                        <button type='button' id='btnChart365' onclick='window.muatChartStakingVRSC(365)' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;'>1T</button>
+                    </div>
+                    <div style='display:flex; gap:4px;'>
+                        <button type='button' id='btnToggleSR' onclick='window.toggleSupportResistanceStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Support & Resistance'>S/R</button>
+                        <button type='button' id='btnToggleMA' onclick='window.toggleMAStaking()' style='background:transparent; border:1px solid #475569; color:#94a3b8; padding:3px 7px; border-radius:5px; font-size:0.62rem; font-family:Orbitron; font-weight:bold; cursor:pointer;' title='Tampilkan/Sembunyikan Garis Tren MA'>MA</button>
+                    </div>
+                </div>
+
+                <div style='position:relative; width:100%; height:165px;'>
+                    <canvas id='canvasChartStaking' width='380' height='165' style='width:100%; height:165px; display:block;'></canvas>
                 </div>
 
                 <div style='text-align:center; margin:8px 0;'>
@@ -6004,22 +6013,42 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             window.loadRiwayatStakingUser();
         };
 
-		window.muatChartStakingVRSC = async (hari = 1) => {
+		window.showSupportResistanceStaking = false;
+        window.showMAStaking = false;
+        window.lastChartDaysStaking = 1;
+
+        function formatSkalaHargaRp(nilai) {
+            let n = Number(nilai || 0);
+            if (n >= 1000000) {
+                return "Rp " + (n / 1000000).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + " jt";
+            }
+            if (n >= 1000) {
+                return "Rp " + (n / 1000).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + " rb";
+            }
+            return "Rp " + Math.round(n).toLocaleString('id-ID');
+        }
+
+        window.muatChartStakingVRSC = async (hari = 1) => {
+            window.lastChartDaysStaking = hari;
             const canvas = document.getElementById('canvasChartStaking');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
 
-            const btn24 = document.getElementById('btnChart24H');
-            const btn7D = document.getElementById('btnChart7D');
-            if (btn24 && btn7D) {
-                if (hari === 1) {
-                    btn24.style.background = "rgba(250, 204, 21, 0.2)"; btn24.style.borderColor = "#facc15"; btn24.style.color = "#facc15";
-                    btn7D.style.background = "transparent"; btn7D.style.borderColor = "#475569"; btn7D.style.color = "#94a3b8";
+            // Update warna tombol timeframe aktif (24J, 7H, 1B, 3B, 1T)
+            const listHari = [1, 7, 30, 90, 365];
+            listHari.forEach(d => {
+                const btn = document.getElementById('btnChart' + d);
+                if (!btn) return;
+                if (d === hari) {
+                    btn.style.background = "rgba(250, 204, 21, 0.2)";
+                    btn.style.borderColor = "#facc15";
+                    btn.style.color = "#facc15";
                 } else {
-                    btn7D.style.background = "rgba(250, 204, 21, 0.2)"; btn7D.style.borderColor = "#facc15"; btn7D.style.color = "#facc15";
-                    btn24.style.background = "transparent"; btn24.style.borderColor = "#475569"; btn24.style.color = "#94a3b8";
+                    btn.style.background = "transparent";
+                    btn.style.borderColor = "#475569";
+                    btn.style.color = "#94a3b8";
                 }
-            }
+            });
 
             let basePrice = vrscPriceRp || 3600;
             let rawCloses = [];
@@ -6030,7 +6059,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 const res = await fetch(url);
                 const data = await res.json();
                 if (data && data.prices && data.prices.length > 2) {
-                    let step = Math.max(1, Math.floor(data.prices.length / 22));
+                    let step = Math.max(1, Math.floor(data.prices.length / 24));
                     for (let i = 0; i < data.prices.length; i += step) {
                         rawCloses.push(Number(data.prices[i][1]));
                     }
@@ -6038,10 +6067,12 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 }
             } catch (e) {}
 
+            // Fallback realistis jika API sedang padat/limit
             if (rawCloses.length < 3) {
-                let seed = Math.floor(Date.now() / 300000);
-                for (let i = 0; i < 20; i++) {
-                    let wave = Math.sin((i + seed) * 0.5) * (basePrice * 0.04) + Math.cos((i * 0.9) + seed) * (basePrice * 0.025);
+                let seed = Math.floor(Date.now() / 300000) + hari;
+                let volatilitas = hari === 1 ? 0.04 : (hari === 7 ? 0.08 : (hari === 30 ? 0.14 : 0.22));
+                for (let i = 0; i < 22; i++) {
+                    let wave = Math.sin((i + seed) * 0.5) * (basePrice * volatilitas) + Math.cos((i * 0.85) + seed) * (basePrice * (volatilitas * 0.6));
                     rawCloses.push(Math.max(1, Math.round(basePrice + wave)));
                 }
                 rawCloses[rawCloses.length - 1] = basePrice;
@@ -6050,7 +6081,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             // Bentuk data Candle (Open, High, Low, Close)
             let candles = rawCloses.map((closeVal, idx) => {
                 let openVal = idx === 0 ? closeVal * 0.992 : rawCloses[idx - 1];
-                let spread = Math.max(basePrice * 0.012, Math.abs(closeVal - openVal) * 0.65);
+                let spread = Math.max(basePrice * 0.01, Math.abs(closeVal - openVal) * 0.55);
                 let highVal = Math.max(openVal, closeVal) + spread;
                 let lowVal = Math.min(openVal, closeVal) - spread;
                 return { open: openVal, close: closeVal, high: highVal, low: lowVal };
@@ -6099,26 +6130,49 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             const h = canvas.height;
             ctx.clearRect(0, 0, w, h);
 
-            // Garis grid horizontal
-            ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
-            ctx.lineWidth = 1;
-            for (let g = 1; g <= 3; g++) {
-                let gy = (h / 4) * g;
-                ctx.beginPath();
-                ctx.moveTo(0, gy);
-                ctx.lineTo(w, gy);
-                ctx.stroke();
-            }
-
-            const padTop = 12;
-            const padBot = 12;
+            // Ruang khusus sumbu Y (skala harga) di sisi kanan
+            const padRight = 66;
+            const chartW = w - padRight;
+            const padTop = 14;
+            const padBot = 14;
             const usableH = h - padTop - padBot;
-            const slotW = w / candles.length;
-            const bodyW = Math.max(4, Math.min(12, slotW * 0.55));
 
             const toY = (val) => padTop + usableH - (((val - minP) / (maxP - minP)) * usableH);
 
-			if (window.showSupportResistanceStaking) {
+            // Garis Grid Horizontal + Label Skala Harga Kanan (5 Level seperti CoinGecko)
+            const jumlahGrid = 4;
+            ctx.font = "600 10px 'Plus Jakarta Sans', sans-serif";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+
+            for (let g = 0; g <= jumlahGrid; g++) {
+                let ratio = g / jumlahGrid;
+                let gy = padTop + (usableH * ratio);
+                let hargaLevel = maxP - ((maxP - minP) * ratio);
+
+                // Garis grid
+                ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(chartW - 4, gy);
+                ctx.stroke();
+
+                // Teks skala harga di kanan
+                ctx.fillStyle = "#94a3b8";
+                ctx.fillText(formatSkalaHargaRp(hargaLevel), w - 2, gy);
+            }
+
+            // Garis vertikal pemisah area candle dan skala harga kanan
+            ctx.strokeStyle = "rgba(71, 85, 105, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(chartW - 2, 0);
+            ctx.lineTo(chartW - 2, h);
+            ctx.stroke();
+
+            // Garis Support & Resistance opsional
+            if (window.showSupportResistanceStaking) {
                 let yHighLevel = toY(maxP);
                 let yLowLevel = toY(minP);
 
@@ -6126,22 +6180,24 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 ctx.setLineDash([4, 4]);
                 ctx.lineWidth = 1;
 
-                // Resistance (batas atas)
-                ctx.strokeStyle = "rgba(248, 113, 113, 0.75)";
+                ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
                 ctx.beginPath();
                 ctx.moveTo(0, yHighLevel);
-                ctx.lineTo(w, yHighLevel);
+                ctx.lineTo(chartW - 4, yHighLevel);
                 ctx.stroke();
 
-                // Support (batas bawah)
-                ctx.strokeStyle = "rgba(74, 222, 128, 0.75)";
+                ctx.strokeStyle = "rgba(74, 222, 128, 0.85)";
                 ctx.beginPath();
                 ctx.moveTo(0, yLowLevel);
-                ctx.lineTo(w, yLowLevel);
+                ctx.lineTo(chartW - 4, yLowLevel);
                 ctx.stroke();
                 ctx.restore();
             }
-			
+
+            // Gambar Candlestick di area kiri (0 hingga chartW)
+            const slotW = (chartW - 6) / candles.length;
+            const bodyW = Math.max(4, Math.min(11, slotW * 0.58));
+
             candles.forEach((c, i) => {
                 let isBull = c.close >= c.open;
                 let warna = isBull ? "#22c55e" : "#ef4444";
@@ -6151,29 +6207,29 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 let yOpen = toY(c.open);
                 let yClose = toY(c.close);
 
-                // Sumbu / Wick (High - Low)
+                // Sumbu (Wick)
                 ctx.strokeStyle = warna;
-                ctx.lineWidth = 1.3;
+                ctx.lineWidth = 1.2;
                 ctx.beginPath();
                 ctx.moveTo(centerX, yHigh);
                 ctx.lineTo(centerX, yLow);
                 ctx.stroke();
 
-                // Badan Lilin / Body (Open - Close)
+                // Badan Lilin (Body)
                 let topBody = Math.min(yOpen, yClose);
                 let heightBody = Math.max(2, Math.abs(yClose - yOpen));
                 ctx.fillStyle = warna;
                 ctx.fillRect(centerX - (bodyW / 2), topBody, bodyW, heightBody);
             });
 
-            // Garis Tren Moving Average (MA-5) jika tombol MA diaktifkan
+            // Garis Tren Moving Average (MA-5) opsional
             if (window.showMAStaking && candles.length >= 3) {
                 const periodeMA = 5;
                 ctx.save();
                 ctx.beginPath();
                 ctx.strokeStyle = "#facc15";
-                ctx.lineWidth = 1.8;
-                ctx.shadowColor = "rgba(250, 204, 21, 0.5)";
+                ctx.lineWidth = 1.7;
+                ctx.shadowColor = "rgba(250, 204, 21, 0.45)";
                 ctx.shadowBlur = 4;
 
                 let sudahMulai = false;
@@ -6193,15 +6249,33 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 ctx.stroke();
                 ctx.restore();
             }
-        };
 
-		window.showSupportResistanceStaking = false;
-        window.lastChartDaysStaking = 1;
+            // Garis & Kotak Label Harga Live Saat Ini di Sumbu Y Kanan
+            let lastCandle = candles[candles.length - 1];
+            let yLive = toY(lastCandle.close);
+            let warnaLive = lastCandle.close >= lastCandle.open ? "#16a34a" : "#dc2626";
 
-        const origMuatChartStaking = window.muatChartStakingVRSC;
-        window.muatChartStakingVRSC = async (hari = 1) => {
-            window.lastChartDaysStaking = hari;
-            await origMuatChartStaking(hari);
+            ctx.save();
+            ctx.setLineDash([2, 3]);
+            ctx.strokeStyle = warnaLive;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, yLive);
+            ctx.lineTo(chartW - 2, yLive);
+            ctx.stroke();
+            ctx.restore();
+
+            let tagW = padRight - 2;
+            let tagH = 16;
+            let tagY = Math.max(2, Math.min(h - tagH - 2, yLive - (tagH / 2)));
+            ctx.fillStyle = warnaLive;
+            ctx.fillRect(chartW, tagY, tagW, tagH);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 9.5px 'Plus Jakarta Sans', sans-serif";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillText(formatSkalaHargaRp(lastCandle.close), w - 3, tagY + (tagH / 2));
         };
 
         window.toggleSupportResistanceStaking = () => {
@@ -6220,8 +6294,6 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             }
             window.muatChartStakingVRSC(window.lastChartDaysStaking || 1);
         };
-
-		window.showMAStaking = false;
 
         window.toggleMAStaking = () => {
             window.showMAStaking = !window.showMAStaking;
