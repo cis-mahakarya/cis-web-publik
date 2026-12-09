@@ -2262,7 +2262,7 @@
                 EVENT_BATAS = eData.batas_waktu ? new Date(eData.batas_waktu).getTime() : 0;
             }
             const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "REGISTRATION")));
-            if(!confSnap.empty) { let c = confSnap.docs[0].data(); PERSENTASE_BONUS_CLAIM = c.persentase_bonus_claim || 0; PERSENTASE_BONUS_TOPUP = c.persentase_bonus_topup || 0; CONFIG_DEVICE_LOCK = c.device_lock_active !== undefined ? c.device_lock_active : true; window.IS_FREEMIUM = c.is_freemium === true; window.BONUS_SPEED_REG = parseFloat(c.bonus_speed) || 0; }
+            if(!confSnap.empty) { let c = confSnap.docs[0].data(); PERSENTASE_BONUS_CLAIM = c.persentase_bonus_claim || 0; PERSENTASE_BONUS_TOPUP = c.persentase_bonus_topup || 0; window.PERSENTASE_BONUS_CLAIM = PERSENTASE_BONUS_CLAIM; window.PERSENTASE_BONUS_TOPUP = PERSENTASE_BONUS_TOPUP; CONFIG_DEVICE_LOCK = c.device_lock_active !== undefined ? c.device_lock_active : true; window.IS_FREEMIUM = c.is_freemium === true; window.BONUS_SPEED_REG = parseFloat(c.bonus_speed) || 0; }
             const multSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "SPEED_MULTIPLIER")));
             if(!multSnap.empty) { currentMultiplier = multSnap.docs[0].data().multiplier || 1.0; }
         } catch(e) {}
@@ -2317,6 +2317,7 @@
     setInterval(async () => { if(isMining && docId) { try { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc }); } catch(e){} } }, 15000);
     window.addEventListener('beforeunload', () => { if(myVrsc > 0) { localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisLastTick", Date.now()); } });
 
+    window.isLivePriceReady = false;
     window.fetchPrice = async () => {
         try {
             let simbolDan = String.fromCharCode(38);
@@ -2326,14 +2327,17 @@
             
             if (data && data['verus-coin'] && data['verus-coin'].idr) { 
                 vrscPriceRp = data['verus-coin'].idr; 
+                window.isLivePriceReady = true;
                 document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#2ecc71; font-size:0.6rem;'>(Live)</span>"; 
+            } else {
+                throw new Error("Data kurs kosong");
             }
             if (data && data['tether'] && data['tether'].idr) {
                 window.usdtPriceRp = data['tether'].idr;
             }
         } catch(e) {
-            // JIKA SERVER GAGAL/LIMIT, GUNAKAN BEMPER HARGA CADANGAN
-            vrscPriceRp = 2500; // Harga patokan default
+            window.isLivePriceReady = false;
+            vrscPriceRp = 2500;
             try { 
                 const snap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS"))); 
                 if(!snap.empty && snap.docs[0].data().harga_vrsc_pusat) { 
@@ -2341,7 +2345,6 @@
                 } 
             } catch(err) {}
             
-            // Tampilan HTML dipaksa update walaupun server CoinGecko error
             document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#f39c12; font-size:0.6rem;'>(Backup)</span>";
         }
         if(docId) { updateUI(); adjustDifficulty(); }
@@ -5392,7 +5395,7 @@
           // Pastikan total pembelian tersimpan di profil lokal agar bisa dibaca oleh fungsi cekSyaratVIP
           d.total_pembelian_mesin = akumulasiBeliMesin;
 
-          mySaldoRupiah = d.saldo_rupiah || 0; edUser = d.edit_user || 0; edEmail = d.edit_email || 0;
+          mySaldoRupiah = d.saldo_rupiah || 0; mySaldoPpob = d.saldo_ppob || 0; edUser = d.edit_user || 0; edEmail = d.edit_email || 0;
           
           localStorage.setItem("cisMinerDocId", docId); localStorage.setItem("cisMinerEmail", myEmail); localStorage.setItem("cisMinerUser", myUsername); localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisSpeed", mySpeed); localStorage.setItem("cisExp", expTime); localStorage.setItem("cisSaldoRp", mySaldoRupiah);
           
@@ -5437,7 +5440,8 @@
                   localStorage.setItem("cisMinerEmail", myEmail);
 
                   mySaldoRupiah = data.saldo_rupiah || 0;
-                  window.mySaldoUsdt = data.saldo_usdt || 0; 
+                  mySaldoPpob = data.saldo_ppob || 0;
+				  window.mySaldoUsdt = data.saldo_usdt || 0; 
                   myVrscMaster = data.saldo_vrsc_master || 0;   // SINKRON BRANKAS MASTER
                   myRupiahMaster = data.saldo_rupiah_master || 0; // SINKRON BRANKAS MASTER
                   window.STATUS_AKUN_USER = data.status_akun || "INACTIVE";
@@ -5531,11 +5535,14 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                   // EKSEKUSI HANGUS JIKA LEWAT MASA TENGGANG
                   if (isKiamatAset && data.status_akun !== "INACTIVE") {
                       updateDoc(doc(db, "Akun_Publik", docId), {
-                          saldo_vrsc: 0, saldo_rupiah: 0, kecepatan_hash: 0, status_akun: "INACTIVE", daftar_mesin: []
+                          saldo_vrsc: 0, saldo_rupiah: 0, saldo_ppob: 0, kecepatan_hash: 0, status_akun: "INACTIVE", daftar_mesin: []
                       });
-                      // Tarik kembali token yang disembunyikan user
+                      // Tarik kembali token & kontrak staking yang disembunyikan user saat lewat masa tenggang
                       getDocs(query(collection(db, "Database_Token"), where("pemilik", "==", myEmail), where("status", "==", "AKTIF"))).then(tSnap => {
                           tSnap.forEach(tDoc => updateDoc(doc(db, "Database_Token", tDoc.id), { status: "HANGUS_TENGGANG" }));
+                      });
+                      getDocs(query(collection(db, "Data_Staking"), where("email", "==", myEmail), where("status", "==", "LOCKED"))).then(sSnap => {
+                          sSnap.forEach(sDoc => updateDoc(doc(db, "Data_Staking", sDoc.id), { status: "HANGUS_TENGGANG" }));
                       });
                       window.showToast("?? KIAMAT ASET: Masa tenggang habis! Semua saldo & aset hangus ditarik sistem.");
                   }
@@ -6055,23 +6062,35 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
             let basePrice = vrscPriceRp || 3600;
             let rawCloses = [];
+            let isFallbackData = false;
 
-            try {
-                let simbolDan = String.fromCharCode(38);
-                let url = `https://api.coingecko.com/api/v3/coins/verus-coin/market_chart?vs_currency=idr${simbolDan}days=${hari}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data && data.prices && data.prices.length > 2) {
-                    let step = Math.max(1, Math.floor(data.prices.length / 24));
-                    for (let i = 0; i < data.prices.length; i += step) {
-                        rawCloses.push(Number(data.prices[i][1]));
+            if (!window.cacheChartStaking) window.cacheChartStaking = {};
+            let cacheItem = window.cacheChartStaking[hari];
+
+            // Gunakan cache selama 2 menit agar klik tombol S/R dan MA tidak memicu spam API CoinGecko
+            if (cacheItem && (Date.now() - cacheItem.ts < 120000) && cacheItem.rawCloses.length > 2) {
+                rawCloses = [...cacheItem.rawCloses];
+                rawCloses[rawCloses.length - 1] = basePrice;
+            } else {
+                try {
+                    let simbolDan = String.fromCharCode(38);
+                    let url = `https://api.coingecko.com/api/v3/coins/verus-coin/market_chart?vs_currency=idr${simbolDan}days=${hari}`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (data && data.prices && data.prices.length > 2) {
+                        let step = Math.max(1, Math.floor(data.prices.length / 24));
+                        for (let i = 0; i < data.prices.length; i += step) {
+                            rawCloses.push(Number(data.prices[i][1]));
+                        }
+                        rawCloses[rawCloses.length - 1] = basePrice;
+                        window.cacheChartStaking[hari] = { ts: Date.now(), rawCloses: [...rawCloses] };
                     }
-                    rawCloses[rawCloses.length - 1] = basePrice;
-                }
-            } catch (e) {}
+                } catch (e) {}
+            }
 
-            // Fallback realistis jika API sedang padat/limit
+            // Fallback jika API sedang limit — tandai secara jujur agar tidak memberi sinyal palsu
             if (rawCloses.length < 3) {
+                isFallbackData = true;
                 let seed = Math.floor(Date.now() / 300000) + hari;
                 let volatilitas = hari === 1 ? 0.04 : (hari === 7 ? 0.08 : (hari === 30 ? 0.14 : 0.22));
                 for (let i = 0; i < 22; i++) {
@@ -6104,14 +6123,19 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             let diffPct = firstP > 0 ? (((lastP - firstP) / firstP) * 100).toFixed(2) : "0.00";
             let elPct = document.getElementById('chartPerubahanPersen');
             if (elPct) {
-                elPct.innerText = (diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`);
-                elPct.style.color = diffPct >= 0 ? "#4ade80" : "#f87171";
+                elPct.innerText = isFallbackData ? "(Offline)" : (diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`);
+                elPct.style.color = isFallbackData ? "#f59e0b" : (diffPct >= 0 ? "#4ade80" : "#f87171");
             }
 
             let posisiHarga = (lastP - minP) / (maxP - minP);
             let badge = document.getElementById('badgeSinyalStaking');
             if (badge) {
-                if (posisiHarga <= 0.45) {
+                if (isFallbackData) {
+                    badge.style.background = "rgba(245, 158, 11, 0.15)";
+                    badge.style.borderColor = "#f59e0b";
+                    badge.style.color = "#fbbf24";
+                    badge.innerHTML = "⚠️ DATA GRAFIK OFFLINE (SIMULASI) — MENUNGGU KURS LIVE";
+                } else if (posisiHarga <= 0.45) {
                     badge.style.background = "rgba(34, 197, 94, 0.18)";
                     badge.style.borderColor = "#22c55e";
                     badge.style.color = "#4ade80";
@@ -6324,163 +6348,99 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         };
 
         window.eksekusiStaking = async () => {
+            if (!window.isLivePriceReady) {
+                return window.showToast("Kurs Live VRSC belum terhubung (Mode Backup). Tunggu sebentar lalu coba lagi.");
+            }
             let rp = parseInt(document.getElementById('inpStakingRp').value) || 0;
             let pin = document.getElementById('inpStakingPin').value;
-            let harga = vrscPriceRp || 2500;
+            let harga = vrscPriceRp;
             
-            if(rp < 10000) return window.showToast("Minimal Staking Rp 10.000");
-            if(rp > (mySaldoRupiah || 0)) return window.showToast("Saldo Rupiah tidak cukup!");
-            if(pin !== myPin) return window.showToast("PIN Transaksi Salah!");
+            if (rp < 10000) return window.showToast("Minimal Staking Rp 10.000");
+            if (rp > (mySaldoRupiah || 0)) return window.showToast("Saldo Rupiah tidak cukup!");
+            if (pin !== myPin) return window.showToast("PIN Transaksi Salah!");
 
             let btn = document.getElementById('btnProsesStaking');
             btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES..."; btn.disabled = true;
 
             try {
-                // --- PROTEKSI KUOTA GLOBAL STAKING ---
+                // 1. Cek Kuota Global Staking
                 const snapStaking = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
                 let totalTerkunciSaatIni = 0;
                 snapStaking.forEach(d => {
-                    totalTerkunciSaatIni += (d.data().modal_idr || 0);
+                    totalTerkunciSaatIni += (Number(d.data().modal_idr) || 0);
                 });
 
-                // TARIK LIMIT KUOTA GLOBAL STAKING DARI FIREBASE (JIKA ADA)
-                let limitGlobal = 10000000; // Default 10 Juta
+                let limitGlobal = 10000000;
                 const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "STAKING_STATUS")));
                 if (!confSnap.empty && confSnap.docs[0].data().kuota_global_staking) {
                     limitGlobal = parseInt(confSnap.docs[0].data().kuota_global_staking) || 10000000;
                 }
                 
                 if ((totalTerkunciSaatIni + rp) > limitGlobal) {
-                    window.showToast(`GAGAL: Kuota Global Staking Penuh! Sisa kuota saat ini: Rp ${(limitGlobal - totalTerkunciSaatIni).toLocaleString('id-ID')}`);
+                    window.showToast(`GAGAL: Kuota Global Staking Penuh! Sisa kuota saat ini: Rp ${Math.max(0, limitGlobal - totalTerkunciSaatIni).toLocaleString('id-ID')}`);
                     btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
                     return;
                 }
-                // --- END PROTEKSI ---
 
-                let confirmMsg = `Anda akan mengunci Rp ${rp.toLocaleString('id-ID')} selama 30 Hari.\n\nSistem mencatat kontrak Anda sebagai: ${(rp/harga).toFixed(6)} VRSC.\nNanti saat cair, Rupiah Anda mengikuti harga VRSC 30 hari ke depan.\n\nLanjutkan?`;
-                if(!confirm(confirmMsg)) {
+                let confirmMsg = `Anda akan mengunci Rp ${rp.toLocaleString('id-ID')} selama 30 Hari.\n\nSistem mencatat kontrak Anda sebagai: ${(rp/harga).toFixed(6)} VRSC.\nNanti saat cair, Rupiah Anda mengikuti harga VRSC 30 hari ke depan sesuai kapasitas likuiditas ekosistem.\n\nLanjutkan?`;
+                if (!confirm(confirmMsg)) {
                     btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
                     return;
                 }
 
                 let lockedVrsc = rp / harga;
-                let tglCair = Date.now() + (30 * 86400000); // 30 Hari dari sekarang
+                let tglCair = Date.now() + (30 * 86400000);
 
-                // 1. Potong Saldo IDR Lokal & DB
-                mySaldoRupiah -= rp;
-                await updateDoc(doc(db, "Akun_Publik", docId), {
-                    saldo_rupiah: mySaldoRupiah
+                // 2. Eksekusi Atomik dengan runTransaction (Anti Double-Spend / Klik Ganda)
+                await runTransaction(db, async (transaction) => {
+                    const userRef = doc(db, "Akun_Publik", docId);
+                    const userDoc = await transaction.get(userRef);
+                    if (!userDoc.exists()) throw "Akun tidak ditemukan!";
+
+                    const saldoServer = Number(userDoc.data().saldo_rupiah) || 0;
+                    if (saldoServer < rp) throw "Saldo Rupiah di server tidak mencukupi!";
+
+                    const saldoBaru = saldoServer - rp;
+                    transaction.update(userRef, { saldo_rupiah: saldoBaru });
+
+                    const newStakingRef = doc(collection(db, "Data_Staking"));
+                    transaction.set(newStakingRef, {
+                        email: myEmail,
+                        username: myUsername,
+                        modal_idr: rp,
+                        harga_masuk_vrsc: harga,
+                        jumlah_vrsc_locked: lockedVrsc,
+                        waktu_mulai: serverTimestamp(),
+                        waktu_cair_ms: tglCair,
+                        status: "LOCKED"
+                    });
+
+                    const newMutasiRef = doc(collection(db, "Mutasi_Mining"));
+                    transaction.set(newMutasiRef, {
+                        email: myEmail,
+                        jenis: "OUT",
+                        deskripsi: `STAKING: Kunci Saldo 30 Hari`,
+                        nominal: rp,
+                        timestamp_local: Date.now()
+                    });
+
+                    mySaldoRupiah = saldoBaru;
                 });
+
                 localStorage.setItem("cisSaldoRp", mySaldoRupiah);
-
-                // 2. Buat Kontrak di Database Baru
-                await addDoc(collection(db, "Data_Staking"), {
-                    email: myEmail,
-                    username: myUsername,
-                    modal_idr: rp,
-                    harga_masuk_vrsc: harga,
-                    jumlah_vrsc_locked: lockedVrsc,
-                    waktu_mulai: serverTimestamp(),
-                    waktu_cair_ms: tglCair,
-                    status: "LOCKED"
-                });
-
-                // 3. Catat Mutasi
-                await addDoc(collection(db, "Mutasi_Mining"), { 
-                    email: myEmail, jenis: "OUT", 
-                    deskripsi: `STAKING: Kunci Saldo 30 Hari`, 
-                    nominal: rp, timestamp_local: Date.now() 
-                });
-
                 window.showToast("Staking Berhasil! Saldo dikunci 30 Hari.");
                 updateUI();
-                window.openStakingModal(); // Refresh UI
+                window.openStakingModal();
             } catch(e) {
-                alert("Gagal memproses Staking. Cek koneksi.");
+                window.showToast(typeof e === "string" ? e : "Gagal memproses Staking. Cek koneksi.");
             }
             btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
         };
 
-        window.dataStakingLokal = []; // Memori penyimpanan sementara
-        // Функция hitung nilai aman (Market + Rem Kas Nyata Admin)
-        window.hitungNilaiStakingAman = (kontrak, hargaPasar) => {
-            let modalAwal = Number(kontrak.modal_idr || 0);
-            let nilaiMurniMarket = Number(kontrak.jumlah_vrsc_locked || 0) * hargaPasar;
-
-            // 1. Jika harga market TURUN di bawah modal awal, ikuti harga market (Admin aman)
-            if (nilaiMurniMarket <= modalAwal) {
-                return Math.floor(nilaiMurniMarket);
-            }
-
-            // 2. Jika harga market NAIK, cek apakah ada surplus uang nyata di rekening Team Admin
-            let potensiProfitMarket = nilaiMurniMarket - modalAwal;
-            let batasProfitKasNyata = window.surplusKasNyataAdmin || 0;
-
-            // Batasi juga maksimal kenaikan wajar (plafon 15% per kontrak) DAN tidak boleh melebihi kas nyata yang tersedia
-            let plafonMaksProfit = Math.min(modalAwal * 0.15, batasProfitKasNyata);
-            let profitDisetujui = Math.max(0, Math.min(potensiProfitMarket, plafonMaksProfit));
-
-            return Math.floor(modalAwal + profitDisetujui);
-        };
-
-        window.hitungNilaiStakingAman = (kontrak, hargaPasar) => {
-            let modalAwal = Number(kontrak.modal_idr || 0);
-            let nilaiMurniMarket = Number(kontrak.jumlah_vrsc_locked || 0) * hargaPasar;
-
-            // 1. Jika harga market TURUN di bawah modal awal, ikuti harga market (Admin aman)
-            if (nilaiMurniMarket <= modalAwal) {
-                return Math.floor(nilaiMurniMarket);
-            }
-
-            // 2. Jika harga market NAIK, kunci kenaikan berdasarkan Surplus Kas Nyata & Plafon Master Pusat
-            let potensiProfitMarket = nilaiMurniMarket - modalAwal;
-            let batasProfitKasNyata = window.surplusKasNyataAdmin || 0;
-            let persenPlafon = (window.PLAFON_MAKS_PROFIT_STAKING !== undefined ? window.PLAFON_MAKS_PROFIT_STAKING : 15) / 100;
-
-            let plafonMaksProfit = Math.min(modalAwal * persenPlafon, batasProfitKasNyata);
-            let profitDisetujui = Math.max(0, Math.min(potensiProfitMarket, plafonMaksProfit));
-
-            return Math.floor(modalAwal + profitDisetujui);
-        };
-
-        // --- MESIN PENCAIR STAKING OTOMATIS (JALAN DI BACKGROUND) ---
-        setInterval(async () => {
-            if(!myEmail || window.dataStakingLokal.length === 0) return;
-            
-            let now = Date.now();
-            let hargaLive = vrscPriceRp || 2500;
-            
-            for (let x of window.dataStakingLokal) {
-                if (x.status === "LOCKED" && now >= x.waktu_cair_ms) {
-                    try {
-                        await window.hitungKasNyataAdmin();
-                        let nilaiCairIdr = window.hitungNilaiStakingAman(x, hargaLive);
-                        
-                        mySaldoPpob += nilaiCairIdr;
-                        await updateDoc(doc(db, "Akun_Publik", docId), { saldo_ppob: mySaldoPpob });
-                        
-                        await updateDoc(doc(db, "Data_Staking", x.id), { 
-                            status: "CAIR",
-                            harga_keluar_vrsc: hargaLive,
-                            nilai_cair_idr: nilaiCairIdr
-                        });
-
-                        await addDoc(collection(db, "Mutasi_Mining"), { 
-                            email: myEmail, jenis: "IN", 
-                            deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`, 
-                            nominal: nilaiCairIdr, timestamp_local: Date.now() 
-                        });
-
-                        window.showToast(`🎉 STAKING MATANG! Rp ${nilaiCairIdr.toLocaleString('id-ID')} masuk ke Saldo PPOB.`);
-                        
-                        window.loadRiwayatStakingUser();
-                        updateUI();
-                    } catch(e) { console.log("Gagal mencairkan staking: ", e); }
-                }
-            }
-        }, 10000);
-        // --- END MESIN ---
+        window.dataStakingLokal = [];
         window.surplusKasNyataAdmin = 0;
+        window.totalModalStakingGlobalAktif = 0;
+        window.sedangMencairkanStaking = false;
 
         window.hitungKasNyataAdmin = async () => {
             try {
@@ -6494,52 +6454,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     }
                 });
 
-                // Fallback: Cek juga dari Laporan Setoran Tim yang sudah DISETUJUI Pusat
-                let totalSetoranLunas = 0;
-                const snapSetor = await getDocs(query(collection(db, "Laporan_Setoran"), where("status", "==", "DISETUJUI")));
-                snapSetor.forEach(d => { totalSetoranLunas += Number(d.data().nominal || 0); });
-
-                // Gunakan nilai kas nyata tertinggi yang terverifikasi masuk ke sistem Pusat
-                // (Dari P2P Master: 70% adalah Hak Pusat, 50% disimpan sebagai Profit Mutlak Owner, 20% untuk Cadangan Staking/PPOB)
-                let basisKasMaster = Math.max(totalUangMasukMaster * 0.20, totalSetoranLunas * 0.30);
-
-                // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses & Pending)
-                let totalUangKeluarPPOB = 0;
-                const snapPPOB = await getDocs(collection(db, "Transaksi_PPOB"));
-                snapPPOB.forEach(d => {
-                    let st = d.data().status;
-                    if (st === "SUKSES" || st === "PENDING" || st === "MENUNGGU_ACC") {
-                        totalUangKeluarPPOB += Number(d.data().harga_bayar || 0);
-                    }
-                });
-
-                // 3. Hitung Total Kewajiban Modal Staking yang Sedang Terkunci
-                let totalModalStakingAktif = 0;
-                const snapStk = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
-                snapStk.forEach(d => { totalModalStakingAktif += Number(d.data().modal_idr || 0); });
-
-                // Surplus kas nyata yang aman untuk membagikan profit kenaikan Staking
-                window.surplusKasNyataAdmin = Math.max(0, Math.floor(basisKasMaster - totalUangKeluarPPOB - totalModalStakingAktif));
-            } catch (e) {
-                window.surplusKasNyataAdmin = 0;
-            }
-        };
-
-        window.surplusKasNyataAdmin = 0;
-
-        window.hitungKasNyataAdmin = async () => {
-            try {
-                // 1. Hitung Uang Nyata Masuk HANYA dari Penjualan Brankas Master (Tim Admin)
-                let totalUangMasukMaster = 0;
-                const snapP2P = await getDocs(query(collection(db, "P2P_Order"), where("status", "==", "SELESAI")));
-                snapP2P.forEach(d => {
-                    let o = d.data();
-                    if (o.sumber_dana === "MASTER") {
-                        totalUangMasukMaster += Number(o.total_harga || 0);
-                    }
-                });
-
-                // Fallback: Cek juga dari Laporan Setoran Tim yang sudah DISETUJUI Pusat
+                // Cek juga dari Laporan Setoran Tim yang sudah DISETUJUI Pusat
                 let totalSetoranLunas = 0;
                 const snapSetor = await getDocs(query(collection(db, "Laporan_Setoran"), where("status", "==", "DISETUJUI")));
                 snapSetor.forEach(d => { totalSetoranLunas += Number(d.data().nominal || 0); });
@@ -6549,7 +6464,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 let pKasSetor = (window.PERSEN_CADANGAN_SETOR_STAKING !== undefined ? window.PERSEN_CADANGAN_SETOR_STAKING : 30) / 100;
                 let basisKasMaster = Math.max(totalUangMasukMaster * pKasP2P, totalSetoranLunas * pKasSetor);
 
-                // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses & Pending)
+                // 2. Hitung Total Uang Nyata Keluar di PPOB (Sukses, Pending, Menunggu ACC)
                 let totalUangKeluarPPOB = 0;
                 const snapPPOB = await getDocs(collection(db, "Transaksi_PPOB"));
                 snapPPOB.forEach(d => {
@@ -6559,17 +6474,113 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     }
                 });
 
-                // 3. Hitung Total Kewajiban Modal Staking yang Sedang Terkunci
+                // 3. Hitung Kewajiban Staking (LOCKED + CAIR agar saldo PPOB mengendap tidak jadi "hutang hantu")
                 let totalModalStakingAktif = 0;
-                const snapStk = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
-                snapStk.forEach(d => { totalModalStakingAktif += Number(d.data().modal_idr || 0); });
+                let totalStakingSudahCair = 0;
+                const snapStk = await getDocs(collection(db, "Data_Staking"));
+                snapStk.forEach(d => {
+                    let stData = d.data();
+                    if (stData.status === "LOCKED") {
+                        totalModalStakingAktif += Number(stData.modal_idr || 0);
+                    } else if (stData.status === "CAIR") {
+                        totalStakingSudahCair += Number(stData.nilai_cair_idr || stData.modal_idr || 0);
+                    }
+                });
 
-                // Surplus kas nyata yang aman untuk membagikan profit kenaikan Staking
-                window.surplusKasNyataAdmin = Math.max(0, Math.floor(basisKasMaster - totalUangKeluarPPOB - totalModalStakingAktif));
+                window.totalModalStakingGlobalAktif = totalModalStakingAktif;
+
+                // Beban real mencakup kontrak terkunci + mana yang lebih besar antara belanja PPOB atau total pencairan staking
+                let totalBebanKewajiban = totalModalStakingAktif + Math.max(totalUangKeluarPPOB, totalStakingSudahCair);
+                window.surplusKasNyataAdmin = Math.max(0, Math.floor(basisKasMaster - totalBebanKewajiban));
             } catch (e) {
                 window.surplusKasNyataAdmin = 0;
             }
         };
+
+        window.hitungNilaiStakingAman = (kontrak, hargaPasar) => {
+            let modalAwal = Number(kontrak.modal_idr || 0);
+            let nilaiMurniMarket = Number(kontrak.jumlah_vrsc_locked || 0) * hargaPasar;
+
+            // 1. Jika harga market TURUN di bawah modal awal, ikuti harga market (Admin aman)
+            if (nilaiMurniMarket <= modalAwal) {
+                return Math.floor(nilaiMurniMarket);
+            }
+
+            // 2. Jika harga market NAIK, bagi Surplus Kas Nyata secara PROPORSIONAL sesuai porsi modal kontrak (Anti Rebutan Surplus)
+            let potensiProfitMarket = nilaiMurniMarket - modalAwal;
+            let totalModalGlobal = Math.max(modalAwal, window.totalModalStakingGlobalAktif || modalAwal);
+            let porsiKontrak = Math.min(1, modalAwal / totalModalGlobal);
+            let jatahSurplusKontrak = Math.floor((window.surplusKasNyataAdmin || 0) * porsiKontrak);
+
+            let persenPlafon = (window.PLAFON_MAKS_PROFIT_STAKING !== undefined ? window.PLAFON_MAKS_PROFIT_STAKING : 15) / 100;
+            let plafonMaksProfit = Math.min(modalAwal * persenPlafon, jatahSurplusKontrak);
+            let profitDisetujui = Math.max(0, Math.min(potensiProfitMarket, plafonMaksProfit));
+
+            return Math.floor(modalAwal + profitDisetujui);
+        };
+
+        // --- MESIN PENCAIR STAKING OTOMATIS (ANTI DOUBLE-CLAIM DENGAN TRANSACTION) ---
+        setInterval(async () => {
+            if (!myEmail || !docId || window.dataStakingLokal.length === 0 || window.sedangMencairkanStaking) return;
+            if (!window.isLivePriceReady) return; // Jangan cairkan jika harga belum Live
+
+            window.sedangMencairkanStaking = true;
+            try {
+                let now = Date.now();
+                let hargaLive = vrscPriceRp;
+
+                for (let x of window.dataStakingLokal) {
+                    if (x.status === "LOCKED" && now >= x.waktu_cair_ms) {
+                        await window.hitungKasNyataAdmin();
+                        let nilaiCairIdr = window.hitungNilaiStakingAman(x, hargaLive);
+                        let berhasilCair = false;
+
+                        await runTransaction(db, async (transaction) => {
+                            const stkRef = doc(db, "Data_Staking", x.id);
+                            const userRef = doc(db, "Akun_Publik", docId);
+                            const stkDoc = await transaction.get(stkRef);
+                            const userDoc = await transaction.get(userRef);
+
+                            // Kunci utama anti double-claim dari 2 tab/perangkat
+                            if (!stkDoc.exists() || stkDoc.data().status !== "LOCKED" || !userDoc.exists()) return;
+
+                            // Baca saldo_ppob langsung dari server agar saldo lama tidak pernah tertimpa 0
+                            const saldoPpobServer = Number(userDoc.data().saldo_ppob) || 0;
+                            const saldoPpobBaru = saldoPpobServer + nilaiCairIdr;
+
+                            transaction.update(userRef, { saldo_ppob: saldoPpobBaru });
+                            transaction.update(stkRef, {
+                                status: "CAIR",
+                                harga_keluar_vrsc: hargaLive,
+                                nilai_cair_idr: nilaiCairIdr,
+                                waktu_cair_aktual: serverTimestamp()
+                            });
+                            transaction.set(doc(collection(db, "Mutasi_Mining")), {
+                                email: myEmail,
+                                jenis: "IN",
+                                deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`,
+                                nominal: nilaiCairIdr,
+                                timestamp_local: Date.now()
+                            });
+
+                            mySaldoPpob = saldoPpobBaru;
+                            berhasilCair = true;
+                        });
+
+                        if (berhasilCair) {
+                            window.showToast(`🎉 STAKING MATANG! Rp ${nilaiCairIdr.toLocaleString('id-ID')} masuk ke Saldo PPOB.`);
+                            await window.loadRiwayatStakingUser();
+                            updateUI();
+                        }
+                    }
+                }
+            } catch (e) {
+                console.log("Gagal mencairkan staking:", e);
+            } finally {
+                window.sedangMencairkanStaking = false;
+            }
+        }, 10000);
+        // --- END MESIN ---
 
         window.loadRiwayatStakingUser = async () => {
             const listEl = document.getElementById('listStakingAktif');
@@ -6587,8 +6598,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
                 for (let d of snap.docs) {
                     let item = { id: d.id, ...d.data() };
-                    // AUTO-KOREKSI: Sesuaikan kontrak lama yang tercatat dengan kurs backup 2500 agar pemilik web tidak boncos
-                    if (item.harga_masuk_vrsc === 2500 && hargaLiveSekarang > 2500) {
+                    if (item.harga_masuk_vrsc === 2500 && hargaLiveSekarang > 2500 && window.isLivePriceReady) {
                         let vrscKoreksi = item.modal_idr / hargaLiveSekarang;
                         item.harga_masuk_vrsc = hargaLiveSekarang;
                         item.jumlah_vrsc_locked = vrscKoreksi;
@@ -6599,6 +6609,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     }
                     window.dataStakingLokal.push(item);
                 }
+                window.renderPnlStakingLokal();
+            } catch(e) {
+                listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat data live.</div>";
+            }
+        };
                 window.renderPnlStakingLokal();
             } catch(e) {
                 listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat data live.</div>";
