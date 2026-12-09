@@ -4689,7 +4689,7 @@
                     
                     // PENCATATAN MUTASI (AUDIT TRAIL) UNTUK PEMBELI & PENJUAL
                     transaction.set(doc(collection(db, "Mutasi_Mining")), { email: myEmail, jenis: "IN", deskripsi: `P2P: Terima ${oData.qty}x Token ${oData.jenis_token} dari ${oData.penjual_user}`, nominal: oData.total_harga, timestamp_local: Date.now() });
-                    transaction.set(doc(collection(db, "Mutasi_Mining")), { email: oData.penjual, jenis: "OUT", deskripsi: `P2P: Jual ${oData.qty}x Token ${oData.jenis_token} ke ${oData.pembeli_user}`, nominal: oData.total_harga, timestamp_local: Date.now() });
+                    transaction.set(doc(collection(db, "Mutasi_Mining")), { email: oData.penjual, jenis: "INFO", deskripsi: `P2P Selesai: Jual ${oData.qty}x Token ${oData.jenis_token} ke ${oData.pembeli_user} (Tunai)`, nominal: oData.total_harga, timestamp_local: Date.now() });
                 }
                 else if (aksi === "LAPOR") {
                     transaction.update(orderRef, { status: "SENGKETA", waktu_update: serverTimestamp() });
