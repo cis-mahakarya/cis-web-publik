@@ -6614,11 +6614,6 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat data live.</div>";
             }
         };
-                window.renderPnlStakingLokal();
-            } catch(e) {
-                listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat data live.</div>";
-            }
-        };
 
         window.renderPnlStakingLokal = () => {
             const listEl = document.getElementById('listStakingAktif');
