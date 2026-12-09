@@ -2791,8 +2791,9 @@
                     timestamp_local: Date.now() 
                 });
                 
-                if (myReferredBy && myReferredBy !== "" && window.PERSENTASE_BONUS_CLAIM > 0) {
-                    const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", myReferredBy)));
+                let sponsorAktifClaim = ((window.myProfileData && window.myProfileData.referred_by) ? window.myProfileData.referred_by : myReferredBy).trim().toUpperCase();
+                if (sponsorAktifClaim && sponsorAktifClaim !== "" && window.PERSENTASE_BONUS_CLAIM > 0) {
+                    const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorAktifClaim)));
                     if(!snapRef.empty) {
                         let refData = snapRef.docs[0].data(); 
                         let pBonus = parseFloat(window.PERSENTASE_BONUS_CLAIM) || 0;
@@ -3693,8 +3694,9 @@
                 transaction.set(doc(collection(db, "Mutasi_Mining")), { email: myEmail, jenis: "IN", deskripsi: `Add ${formatHashrateCIS(speedTambah)} via Token ${kodeSensor}`, nominal: hargaPaket, timestamp_local: Date.now() });
             });
             
-            if (myReferredBy && myReferredBy !== "" && window.PERSENTASE_BONUS_TOPUP > 0) {
-                const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", myReferredBy)));
+            let sponsorAktifTopup = ((window.myProfileData && window.myProfileData.referred_by) ? window.myProfileData.referred_by : myReferredBy).trim().toUpperCase();
+            if (sponsorAktifTopup && sponsorAktifTopup !== "" && window.PERSENTASE_BONUS_TOPUP > 0) {
+                const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorAktifTopup)));
                 if(!snapRef.empty) {
                     let refData = snapRef.docs[0].data(); 
                     let bonusVrscTopUp = (hargaPaket * (window.PERSENTASE_BONUS_TOPUP / 100)) / vrscPriceRp;
@@ -5426,7 +5428,8 @@
                   
                   myUsername = data.username || data.email || "CIS_USER";
                   myEmail = data.email || "no-email@cis.com";
-                  document.getElementById('displayUser').innerText = myUsername;
+                  myReferredBy = data.referred_by || "";
+				  document.getElementById('displayUser').innerText = myUsername;
                   document.getElementById('profRefCode').value = myUsername;
                   document.getElementById('profUser').value = myUsername;
                   document.getElementById('profEmail').value = myEmail;
