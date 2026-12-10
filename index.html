@@ -2314,7 +2314,8 @@
         } catch(e) {}
     }
 
-    setInterval(async () => { if(isMining && docId) { try { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc }); } catch(e){} } }, 15000);
+    window.sudahSinkronServer = false;
+    setInterval(async () => { if(isMining && docId && window.sudahSinkronServer) { try { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc }); } catch(e){} } }, 15000);
     window.addEventListener('beforeunload', () => { if(myVrsc > 0) { localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisLastTick", Date.now()); } });
 
     window.isLivePriceReady = false;
@@ -5644,11 +5645,15 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                           window.myProfileData = data;
                           setupProfileUI();
                           window.muatMutasiLokal();
+                          window.sudahSinkronServer = false;
                           window.showToast("Akun Anda telah di-reset ke kondisi awal oleh Pusat.");
+                          setTimeout(() => { window.location.reload(); }, 800);
+                          return;
                       } else {
                           let sVrsc = data.saldo_vrsc || 0;
                           if (sVrsc === 0) { myVrsc = 0; } else if (sVrsc > myVrsc) { myVrsc = sVrsc; }
                       }
+                      window.sudahSinkronServer = true;
                   }
                   if(isMining && ((window.REQ_PERPANJANG && Date.now() > expTime) || mySpeed <= 0)) { document.getElementById('btnStop').click(); }
                   
