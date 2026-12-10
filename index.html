@@ -3790,7 +3790,21 @@
         await addDoc(collection(db, "Database_Token"), { kode_token: tk, nominal_rupiah: targetRp, durasi_hari: 30, status: "AKTIF", distribusi_ke: jenisToken, pemilik: emailTarget, pemilik_username: targetUser, pengirim: myUsername, pembuat: "Sistem Auto", dibuat_pada: serverTimestamp(), dipakai_oleh: null });
 
         // 2. Simpan Riwayat Request (Langsung DISETUJUI)
-        await addDoc(collection(db, "Request_Withdraw"), { email_pemohon: myEmail, username_pemohon: myUsername, doc_id_pemohon: docId, nominal_rupiah: targetRp, distribusi_ke: jenisToken, target_username: targetUser, status: "DISETUJUI", waktu_request: serverTimestamp(), sumber_dana: sumberDana });
+        let snapshotMitra = {};
+        if (sumberDana === "MASTER" && typeof window.hitungBagiHasilMitra === "function") {
+            let cfgBonus = { mode_bertingkat: false, persen_tim: 30 };
+            try {
+                const cSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "TEAM_BONUS")));
+                if (!cSnap.empty) cfgBonus = cSnap.docs[0].data();
+            } catch (e) {}
+            const hasilBagi = window.hitungBagiHasilMitra(targetRp, jenisToken, cfgBonus);
+            snapshotMitra = {
+                persen_mitra: hasilBagi.persenMitra,
+                hak_mitra_rp: hasilBagi.hakMitra,
+                wajib_setor_rp: hasilBagi.wajibSetor
+            };
+        }
+        await addDoc(collection(db, "Request_Withdraw"), { email_pemohon: myEmail, username_pemohon: myUsername, doc_id_pemohon: docId, nominal_rupiah: targetRp, distribusi_ke: jenisToken, target_username: targetUser, status: "DISETUJUI", waktu_request: serverTimestamp(), sumber_dana: sumberDana, ...snapshotMitra });
                 
                 // 3. Catat di Buku Kas Pusat
                 await addDoc(collection(db, "Mutasi_Pusat"), { jenis: "OUT", nominal: targetRp, deskripsi: `Auto WD (Token ${jenisToken}) dari ${myUsername}`, waktu: serverTimestamp() });
@@ -4685,10 +4699,27 @@
                 } 
                 else if (aksi === "SELESAI") {
                     if(!oData.token_dikirim || oData.token_dikirim.length === 0) throw "Error: Token belum dilampirkan penjual.";
+
+                    let snapshotMitraP2P = {};
+                    if (oData.sumber_dana === "MASTER" && typeof window.hitungBagiHasilMitra === "function") {
+                        let cfgBonus = { mode_bertingkat: false, persen_tim: 30 };
+                        try {
+                            const cSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "TEAM_BONUS")));
+                            if (!cSnap.empty) cfgBonus = cSnap.docs[0].data();
+                        } catch (e) {}
+                        const nomP2P = Number(oData.total_harga || oData.total_bayar_rp || 0);
+                        const hasilBagi = window.hitungBagiHasilMitra(nomP2P, oData.jenis_token || "MINING", cfgBonus);
+                        snapshotMitraP2P = {
+                            persen_mitra: hasilBagi.persenMitra,
+                            hak_mitra_rp: hasilBagi.hakMitra,
+                            wajib_setor_rp: hasilBagi.wajibSetor
+                        };
+                    }
+
                     for(let tId of oData.token_dikirim) {
                         transaction.update(doc(db, "Database_Token", tId), { status: "AKTIF", pemilik: myEmail, pemilik_username: myUsername, pengirim: oData.penjual_user, waktu_transfer: serverTimestamp() });
                     }
-                    transaction.update(orderRef, { status: "SELESAI", waktu_update: serverTimestamp() });
+                    transaction.update(orderRef, { status: "SELESAI", waktu_update: serverTimestamp(), ...snapshotMitraP2P });
                     
                     // Notif ke Sultan bahwa transaksi sukses
                     transaction.set(doc(collection(db, "Notifikasi_Personal")), { email: oData.penjual, pesan: `✅ P2P SELESAI: Pembeli (${oData.pembeli_user}) telah mengkonfirmasi penerimaan Token. Transaksi Sukses!`, timestamp_local: Date.now() });
@@ -7036,19 +7067,37 @@ window.openAkuntansiTeamModal = () => {
             window.kalkulasiAkuntansiTim();
         };
 
+        window.hitungBagiHasilMitra = (nominal, jenisToken, cfg) => {
+            const nom = Number(nominal) || 0;
+            const isReg = String(jenisToken || "").toUpperCase().includes("REG");
+            let persenMitra = 25;
+
+            if (cfg && cfg.mode_bertingkat) {
+                if (isReg) {
+                    persenMitra = Number(cfg.persen_reg !== undefined ? cfg.persen_reg : 40);
+                } else {
+                    const tiers = Array.isArray(cfg.tiers_mining) ? cfg.tiers_mining : [];
+                    const cocok = tiers.find(t => t.max === null || t.max === undefined || nom <= Number(t.max));
+                    persenMitra = cocok ? Number(cocok.persen) : Number(cfg.persen_tim !== undefined ? cfg.persen_tim : 15);
+                }
+            } else if (cfg && cfg.persen_tim !== undefined) {
+                persenMitra = Number(cfg.persen_tim) || 0;
+            }
+
+            persenMitra = Math.max(0, Math.min(100, persenMitra));
+            const hakMitra = Math.round(nom * (persenMitra / 100));
+            const wajibSetor = nom - hakMitra;
+            return { persenMitra, persenPusat: 100 - persenMitra, hakMitra, wajibSetor };
+        };
+
         window.kalkulasiAkuntansiTim = async () => {
             document.getElementById('infoRekeningMaster').innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Memuat rekening...";
             
             try {
-                // 1. Tarik Pengaturan Persentase dari Pusat
-                let persenTim = 30; // Angka default
+                // 1. Tarik Pengaturan Skema Bagi Hasil (Model 1+2) dari Pusat
+                let cfgBonus = { mode_bertingkat: false, persen_tim: 30 };
                 const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "TEAM_BONUS")));
-                if(!confSnap.empty) { persenTim = parseInt(confSnap.docs[0].data().persen_tim) || 30; }
-                let persenPusat = 100 - persenTim;
-
-                // Update Labels di HTML
-                let lblTim = document.getElementById('lblPersenTim'); if(lblTim) lblTim.innerText = persenTim;
-                let lblPusat = document.getElementById('lblPersenPusat'); if(lblPusat) lblPusat.innerText = persenPusat;
+                if(!confSnap.empty) { cfgBonus = confSnap.docs[0].data(); }
 
                 // 2. Tarik Data Rekening Master dari Pusat
                 const rekSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "REKENING_MASTER")));
@@ -7066,7 +7115,7 @@ window.openAkuntansiTeamModal = () => {
                     boxRek.innerHTML = "Rekening Pusat belum diatur.";
                 }
 
-                // 3. TARIK SEMUA BUKU BESAR (P2P, SWAP, SETORAN)
+                // 3. TARIK SEMUA BUKU BESAR (P2P, SWAP, SETORAN) + PRIORITAS SNAPSHOT TRANSAKSI
                 let allLedger = [];
 
                 // A. Tarik Penjualan P2P
@@ -7076,11 +7125,22 @@ window.openAkuntansiTeamModal = () => {
                     if (o.sumber_dana === "MASTER") {
                         let wkt = o.waktu_update || o.waktu_order;
                         let ms = wkt ? (wkt.seconds ? wkt.seconds * 1000 : wkt) : 0;
+                        let nom = Number(o.total_harga || o.total_bayar_rp || 0);
+                        let jenisTkn = o.jenis_token || "MINING";
+                        let hasil = (o.hak_mitra_rp !== undefined && o.wajib_setor_rp !== undefined)
+                            ? {
+                                hakMitra: Number(o.hak_mitra_rp),
+                                wajibSetor: Number(o.wajib_setor_rp),
+                                persenMitra: o.persen_mitra !== undefined ? Number(o.persen_mitra) : (nom > 0 ? Math.round((Number(o.hak_mitra_rp) / nom) * 100) : 0)
+                            }
+                            : window.hitungBagiHasilMitra(nom, jenisTkn, cfgBonus);
                         allLedger.push({
                             waktu: ms,
                             jenis: "JUAL",
-                            nominal: o.total_harga || o.total_bayar_rp || 0,
-                            desc: `Jual Token P2P ke ${o.pembeli_user || 'Member'}`
+                            nominal: nom,
+                            hakMitra: hasil.hakMitra,
+                            wajibSetor: hasil.wajibSetor,
+                            desc: `Jual ${jenisTkn} P2P ke ${o.pembeli_user || 'Member'} (Hak ${hasil.persenMitra}%)`
                         });
                     }
                 });
@@ -7092,11 +7152,22 @@ window.openAkuntansiTeamModal = () => {
                     if (o.sumber_dana === "MASTER") {
                         let wkt = o.waktu_request;
                         let ms = wkt ? (wkt.seconds ? wkt.seconds * 1000 : wkt) : 0;
+                        let nom = Number(o.nominal_rupiah || 0);
+                        let jenisTkn = o.distribusi_ke || "MINING";
+                        let hasil = (o.hak_mitra_rp !== undefined && o.wajib_setor_rp !== undefined)
+                            ? {
+                                hakMitra: Number(o.hak_mitra_rp),
+                                wajibSetor: Number(o.wajib_setor_rp),
+                                persenMitra: o.persen_mitra !== undefined ? Number(o.persen_mitra) : (nom > 0 ? Math.round((Number(o.hak_mitra_rp) / nom) * 100) : 0)
+                            }
+                            : window.hitungBagiHasilMitra(nom, jenisTkn, cfgBonus);
                         allLedger.push({
                             waktu: ms,
                             jenis: "JUAL",
-                            nominal: o.nominal_rupiah || 0,
-                            desc: `Swap Cetak Token (${o.target_username || 'Member'})`
+                            nominal: nom,
+                            hakMitra: hasil.hakMitra,
+                            wajibSetor: hasil.wajibSetor,
+                            desc: `Swap ${jenisTkn} (${o.target_username || 'Member'}) (Hak ${hasil.persenMitra}%)`
                         });
                     }
                 });
@@ -7111,7 +7182,9 @@ window.openAkuntansiTeamModal = () => {
                         allLedger.push({
                             waktu: ms,
                             jenis: "SETOR",
-                            nominal: o.nominal || 0,
+                            nominal: Number(o.nominal || 0),
+                            hakMitra: 0,
+                            wajibSetor: 0,
                             desc: o.status === "PENDING" ? `Setor ke Pusat (Menunggu ACC)` : `Setor ke Pusat (Lunas)`
                         });
                     }
@@ -7123,8 +7196,6 @@ window.openAkuntansiTeamModal = () => {
                 let monthSet = new Set();
                 let nowD = new Date();
                 let currentMonthKey = nowD.getFullYear() + "-" + String(nowD.getMonth()+1).padStart(2, '0');
-                
-                // Masukkan bulan ini sebagai default
                 monthSet.add(currentMonthKey);
                 
                 allLedger.forEach(item => {
@@ -7136,11 +7207,11 @@ window.openAkuntansiTeamModal = () => {
                     }
                 });
 
-                let sortedMonths = Array.from(monthSet).sort((a,b) => b.localeCompare(a)); // Urut menurun (Terbaru di atas)
+                let sortedMonths = Array.from(monthSet).sort((a,b) => b.localeCompare(a));
 
                 // Render Dropdown Bulan
                 let selFilter = document.getElementById('filterBulanBuku');
-                let selectedMonth = selFilter.value || currentMonthKey;
+                let selectedMonth = (selFilter.value && sortedMonths.includes(selFilter.value)) ? selFilter.value : currentMonthKey;
                 
                 let optHtml = "";
                 sortedMonths.forEach(m => {
@@ -7150,29 +7221,31 @@ window.openAkuntansiTeamModal = () => {
                     optHtml += `<option value="${m}" ${isSel}>${mName}</option>`;
                 });
                 selFilter.innerHTML = optHtml;
-                selectedMonth = selFilter.value; // Jika user mengubah pilihan
+                selectedMonth = selFilter.value;
 
-                // 5. KALKULASI BERDASARKAN BULAN YANG DIPILIH
+                // 5. KALKULASI BERDASARKAN BULAN YANG DIPILIH (PER TRANSAKSI)
                 let hutangLalu = 0;
                 let jualBulanIni = 0;
                 let setorBulanIni = 0;
+                let hakTimBulanIni = 0;
+                let wajibSetorBulanIni = 0;
                 let htmlLedger = "";
 
                 allLedger.forEach(item => {
                     if (item.monthKey < selectedMonth) {
-                        // CARRY FORWARD: Akumulasi data sebelum bulan yang dipilih
                         if (item.jenis === "JUAL") {
-                            hutangLalu += (item.nominal * (persenPusat / 100)); // Hanya wajib setornya saja yang dihutang
+                            hutangLalu += item.wajibSetor;
                         } else if (item.jenis === "SETOR") {
-                            hutangLalu -= item.nominal; // Mengurangi hutang
+                            hutangLalu -= item.nominal;
                         }
                     } else if (item.monthKey === selectedMonth) {
-                        // KAS BULAN INI: Tampilkan ke tabel
                         let tglStr = new Date(item.waktu).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
                         let inRp = "-"; let outRp = "-";
                         
                         if (item.jenis === "JUAL") {
                             jualBulanIni += item.nominal;
+                            hakTimBulanIni += item.hakMitra;
+                            wajibSetorBulanIni += item.wajibSetor;
                             inRp = "+Rp " + item.nominal.toLocaleString('id-ID');
                         } else if (item.jenis === "SETOR") {
                             setorBulanIni += item.nominal;
@@ -7188,13 +7261,15 @@ window.openAkuntansiTeamModal = () => {
                     }
                 });
 
-                // 6. RANGKUMAN FINAL
-                let hakTimBulanIni = jualBulanIni * (persenTim / 100);
-                let wajibSetorBulanIni = jualBulanIni * (persenPusat / 100);
+                // 6. RANGKUMAN FINAL & PERSENTASE EFEKTIF
+                let persenEfektifTim = jualBulanIni > 0 ? Number(((hakTimBulanIni / jualBulanIni) * 100).toFixed(1)) : 0;
+                let persenEfektifPusat = jualBulanIni > 0 ? Number((100 - persenEfektifTim).toFixed(1)) : 0;
+                let lblTim = document.getElementById('lblPersenTim'); if(lblTim) lblTim.innerText = persenEfektifTim;
+                let lblPusat = document.getElementById('lblPersenPusat'); if(lblPusat) lblPusat.innerText = persenEfektifPusat;
+
                 let totalTagihan = hutangLalu + wajibSetorBulanIni;
                 let sisaTagihan = totalTagihan - setorBulanIni;
 
-                // Tembak angka ke layar
                 document.getElementById('laporanHutangLalu').innerText = (hutangLalu < 0 ? "- Rp " : "Rp ") + Math.abs(Math.round(hutangLalu)).toLocaleString('id-ID');
                 document.getElementById('laporanJualBulanIni').innerText = "Rp " + Math.round(jualBulanIni).toLocaleString('id-ID');
                 document.getElementById('laporanHakTim').innerText = "Rp " + Math.round(hakTimBulanIni).toLocaleString('id-ID');
@@ -7210,7 +7285,7 @@ window.openAkuntansiTeamModal = () => {
                 } else {
                     lblSisa.innerText = "Rp " + Math.round(sisaTagihan).toLocaleString('id-ID');
                     lblSisa.style.color = "#ef4444";
-                    window.SISA_WAJIB_SETOR = Math.round(sisaTagihan); // Kunci bayar
+                    window.SISA_WAJIB_SETOR = Math.round(sisaTagihan);
                 }
 
                 if(htmlLedger === "") {
