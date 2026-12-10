@@ -3716,7 +3716,7 @@
             adjustDifficulty(); 
             window.loadMyTokens(); 
             msg('msgBeliHash', `Sukses! Daya mesin bertambah +${formatHashrateCIS(speedTambah)}`, "ok"); 
-            setTimeout(() => { document.getElementById('msgBeliHash').style.display='none'; document.getElementById('selectedTokenBeliDaya').value = ''; document.getElementById('selectedNominalTokenBeliDaya').value = '0'; window.closeWalletModal('modalBeliDaya'); document.getElementById('pinBeliHashInline').value = ''; }, 2500);
+            setTimeout(() => { document.getElementById('msgBeliHash').style.display='none'; document.getElementById('selectedTokenBeliDaya').value = ''; document.getElementById('selectedNominalTokenBeliDaya').value = '0'; window.closeWalletModal('modalBeliDaya'); }, 2500);
             
         } catch(e) { msg('msgBeliHash', typeof e === "string" ? e : "Gagal menambahkan kecepatan.", "error"); }
         btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-fire'></i> USE TOKEN NOW";
@@ -6738,13 +6738,9 @@ if(!passwordRegex.test(pass)) { msg('msgReg', "Password harus diawali huruf besa
 
               if(ref) {
                   const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", ref)));
-                  if(!snapRef.empty) {
-                      let refData = snapRef.docs[0].data(); 
-                      let bonusSpeedSponsor = window.PERSENTASE_BONUS_CLAIM > 0 ? 0.0001 : 0.0001;
-                      await updateDoc(doc(db, "Akun_Publik", snapRef.docs[0].id), { kecepatan_hash: (refData.kecepatan_hash || 0) + bonusSpeedSponsor });
-                  } else {
+                  if(snapRef.empty) {
                       // RADAR ANTI-BYPASS: Jika sponsor tidak ada di DB, tolak pendaftaran!
-                      msg('msgReg', "?? GAGAL: Sistem mendeteksi manipulasi Sponsor! Pendaftaran ditolak.", "error");
+                      msg('msgReg', "⚠️ GAGAL: Sistem mendeteksi manipulasi Sponsor! Pendaftaran ditolak.", "error");
                       btn.innerText = "REGISTER NOW";
                       return;
                   }
