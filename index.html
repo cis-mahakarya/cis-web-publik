@@ -709,6 +709,8 @@
         
         <li id='menuStakingSidebar' onclick='window.openStakingModal(); window.toggleSidebar();' style='display:none; color:#facc15;'><i class='fa-solid fa-piggy-bank'></i> <span>Staking (Kunci Saldo)</span></li>
 
+		<li id='menuPanelMitra' onclick='window.openPanelMitraModal(); window.toggleSidebar();' style='display:none; color:#c084fc; border-top:1px solid #334155; padding-top:20px;'><i class='fa-solid fa-store'></i> <span style='font-weight:900; letter-spacing:1px;'>PANEL DISTRIBUTOR MITRA</span></li>
+		  
 		<li id='menuAkuntansiTeam' onclick='window.openAkuntansiTeamModal(); window.toggleSidebar();' style='display:none; color:#f1c40f; border-top:1px solid #334155; padding-top:20px;'><i class='fa-solid fa-chart-pie'></i> <span style='font-weight:900; letter-spacing:1px;'>AKUNTANSI TIM (SULTAN)</span></li>
 		
         <!-- SUNTIKAN PORTAL MASTER PUSAT -->
@@ -747,7 +749,19 @@
             <div class='brand-text'>CHARITY INTEGRATION SYSTEM</div>
             <div class='miner-id-text'>USERNAME: <span id='displayUser' style='color:#00f2fe; font-weight:bold;'></span></div>
           </div>
-          
+
+		  <!-- PANEL UTAMA KHUSUS ROLE MITRA DISTRIBUTOR -->
+          <div id='mitraDashboardCard' style='display:none; background:linear-gradient(145deg, #1e1b4b, #0b0f19); border:1px solid #a855f7; border-radius:14px; padding:18px; margin:15px 0; text-align:center; box-shadow:0 0 25px rgba(168, 85, 247, 0.2);'>
+              <div style='font-size:0.7rem; color:#c084fc; font-weight:800; letter-spacing:1px; margin-bottom:6px;'><i class='fa-solid fa-store'></i> AKUN DISTRIBUTOR RESMI (MITRA)</div>
+              <div style='font-size:0.75rem; color:#94a3b8;'>Saldo Stok Mitra Tersedia:</div>
+              <div id='dashSaldoStokMitra' style='font-family:Orbitron; font-size:1.7rem; font-weight:900; color:#4ade80; margin:6px 0 14px 0;'>Rp 0</div>
+              <div style='display:flex; gap:10px;'>
+                  <button class='btn-cyan' onclick='window.openPanelMitraModal("kirim")' style='flex:1; background:#a855f7; color:#fff; font-size:0.75rem; padding:12px;'><i class='fa-solid fa-paper-plane'></i> JUAL STOK</button>
+                  <button class='btn-cyan' onclick='window.openPanelMitraModal("deposit")' style='flex:1; background:#10b981; color:#fff; font-size:0.75rem; padding:12px;'><i class='fa-solid fa-building-columns'></i> DEPOSIT PUSAT</button>
+              </div>
+              <p style='font-size:0.65rem; color:#94a3b8; margin:12px 0 0 0; line-height:1.4;'>Fitur Mining, Klaim, Staking, dan PPOB dinonaktifkan pada akun Distributor demi pemisahan pembukuan.</p>
+          </div>
+		  
           <!-- PERBAIKAN: Hanya ada SATU div claimArea -->
           <div id='claimArea'>
               <!-- KOTAK PENGUMUMAN EVENT -->
@@ -1320,12 +1334,13 @@
             <div style='text-align:center; margin-bottom:15px;'>
                 <i class='fa-solid fa-piggy-bank' style='font-size:2rem; color:#facc15; margin-bottom:10px;'></i>
                 <h3 style='color:#facc15; margin:0; font-family:Orbitron;'>KONTRAK ASET (STAKING)</h3>
-                <p style='font-size:0.75rem; color:#94a3b8; margin-top:5px;'>Kunci Saldo IDR Anda selama 30 Hari. Hasil akhir akan cair otomatis ke Saldo PPOB mengikuti pergerakan Harga Live VRSC.</p>
+                <p style='font-size:0.75rem; color:#94a3b8; margin-top:5px;'>Kunci Saldo IDR selama <b id='lblDurasiStakingDesc' style='color:#facc15;'>30</b> Hari. Setelah jatuh tempo, cairkan langsung ke Saldo PPOB mengikuti kurs Live VRSC.</p>
             </div>
 
             <div style='background:rgba(241, 196, 15, 0.1); border:1px dashed #f1c40f; padding:8px; border-radius:8px; margin-bottom:15px; text-align:center;'>
-                <span style='font-size:0.75rem; color:#f1c40f; font-weight:bold;'><i class='fa-solid fa-clock'></i> MASA AKTIF AKSES VIP (PPOB/STAKING)</span><br/>
-                <span id='sisaWaktuLayananVIPStaking2' style='font-family:Orbitron; font-size:1.1rem; font-weight:900; color:#fff;'>Menghitung...</span>
+                <span id='lblHeaderStatusStaking' style='font-size:0.72rem; color:#f1c40f; font-weight:bold;'><i class='fa-solid fa-ticket'></i> STATUS TIKET &amp; KONTRAK STAKING</span><br/>
+                <span id='sisaWaktuLayananVIPStaking2' style='font-family:Orbitron; font-size:0.95rem; font-weight:900; color:#fff;'>Memuat status...</span>
+                <div id='subInfoStatusStaking' style='font-size:0.68rem; color:#cbd5e1; margin-top:4px;'>-</div>
             </div>
 
             <div style='background:rgba(0,0,0,0.4); padding:15px; border-radius:8px; border:1px dashed #334155; margin-bottom:15px;'>
@@ -1336,6 +1351,10 @@
                 <div style='display:flex; justify-content:space-between;'>
                     <span style='font-size:0.75rem; color:#94a3b8;'>Saldo IDR Pribadi Tersedia:</span>
                     <span id='stakeInfoSaldo' style='font-size:0.8rem; color:#38bdf8; font-weight:bold;'>Rp 0</span>
+                </div>
+                <div style='display:flex; justify-content:space-between; margin-top:5px; padding-top:5px; border-top:1px dashed #334155;'>
+                    <span style='font-size:0.75rem; color:#94a3b8;'>Sisa Kuota Pool Staking:</span>
+                    <span id='stakeInfoKuotaPool' style='font-size:0.8rem; color:#4ade80; font-weight:bold;'>Memuat...</span>
                 </div>
             </div>
 
@@ -1426,7 +1445,7 @@
         <div class='modal-card' style='max-width: 450px;'>
           <button class='btn-close-modal' onclick='window.closeWalletModal("modalPPOB")' style='position:absolute; right:15px; top:15px; background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;'><i class='fa-solid fa-xmark'></i></button>
           <h3 style='color:#2ecc71; margin:0 0 5px 0;'><i class='fa-solid fa-bolt'></i> LAYANAN PPOB</h3>
-          <div id='indikatorAksesVIP' style='font-size:0.65rem; color:#f1c40f; background:rgba(0,0,0,0.5); padding:5px 8px; border-radius:4px; display:inline-block; margin-bottom:15px;'><i class='fa-solid fa-clock'></i> Akses Layanan: <b id='sisaWaktuLayananVIP'>Menghitung...</b></div>
+          
           <p style='font-size:0.75rem; color:#94a3b8; margin-top:0;'>Beli Pulsa & Token Listrik instan dengan Saldo Rupiah Anda.</p>
           
           <div style='background:rgba(46, 204, 113, 0.1); border:1px dashed #2ecc71; padding:10px; border-radius:8px; margin-bottom:15px; text-align:center;'>
@@ -1627,6 +1646,66 @@
         </div>
       </div>
 
+		<!-- MODAL PANEL DISTRIBUTOR MITRA -->
+      <div class='modal-overlay' id='modalPanelMitra'>
+        <div class='modal-card' style='max-width: 520px; border:1px solid #a855f7; max-height:85vh; overflow-y:auto;'>
+          <button class='btn-close-modal' onclick='document.getElementById("modalPanelMitra").style.display="none"' style='position:absolute; right:15px; top:15px; background:none; border:none; color:#ef4444; font-size:1.2rem; cursor:pointer;'><i class='fa-solid fa-xmark'></i></button>
+          <h3 style='color:#c084fc; margin:0 0 10px 0; font-family:Orbitron;'><i class='fa-solid fa-store'></i> DISTRIBUTOR MITRA</h3>
+
+          <div style='background:rgba(168, 85, 247, 0.12); border:1px dashed #a855f7; padding:12px; border-radius:8px; text-align:center; margin-bottom:15px;'>
+              <div style='font-size:0.7rem; color:#c084fc; font-weight:bold;'>DOMPET STOK DISTRIBUTOR</div>
+              <div id='mitraModalSaldoStok' style='font-family:Orbitron; font-size:1.5rem; font-weight:900; color:#4ade80;'>Rp 0</div>
+          </div>
+
+          <div style='display:flex; border-bottom:1px solid #334155; margin-bottom:15px;'>
+              <div id='tabMitraKirim' onclick='window.switchMitraTab("kirim")' style='flex:1; text-align:center; padding:8px; cursor:pointer; font-weight:bold; color:#c084fc; border-bottom:2px solid #c084fc; font-size:0.78rem;'>Jual / Kirim Token</div>
+              <div id='tabMitraDeposit' onclick='window.switchMitraTab("deposit")' style='flex:1; text-align:center; padding:8px; cursor:pointer; font-weight:bold; color:#94a3b8; font-size:0.78rem;'>Deposit ke Pusat</div>
+          </div>
+
+          <!-- TAB 1: DISTRIBUSI STOK KE MEMBER -->
+          <div id='areaMitraKirim'>
+              <div class='input-group'>
+                  <select class='input-dark no-icon' id='mitraJenisToken' onchange='window.loadHargaMitra()'>
+                      <option value=''>-- Pilih Jenis Token --</option>
+                      <option value='REG'>Token Aktivasi (REG)</option>
+                      <option value='MINING'>Token Upgrade Speed (MINING)</option>
+                  </select>
+              </div>
+              <div class='input-group'>
+                  <select class='input-dark no-icon' id='mitraNominalToken'>
+                      <option value=''>-- Pilih Jenis Token Dulu --</option>
+                  </select>
+              </div>
+              <div class='input-group'>
+                  <input class='input-dark no-icon' id='mitraTargetUser' placeholder='Username Member Pembeli' type='text' oninput='this.value = this.value.toUpperCase().replace(/\s/g, "")'/>
+              </div>
+              <div class='input-group'>
+                  <input class='input-dark no-icon' id='mitraPinKirim' placeholder='4-Digit PIN Transaksi' type='password' maxlength='4' inputmode='numeric' style='border-color:#f1c40f;'/>
+              </div>
+              <button class='btn-cyan' id='btnMitraKirimToken' onclick='window.eksekusiDistribusiMitra()' style='background:#a855f7; color:#fff;'><i class='fa-solid fa-paper-plane'></i> KIRIM TOKEN KE MEMBER</button>
+              <div class='sys-msg' id='msgMitraKirim'></div>
+          </div>
+
+          <!-- TAB 2: DEPOSIT GROSIR KE ADMIN PUSAT -->
+          <div id='areaMitraDeposit' style='display:none;'>
+              <h4 style='color:#38bdf8; margin:0 0 8px 0; font-size:0.8rem;'><i class='fa-solid fa-building-columns'></i> REKENING ADMIN PUSAT</h4>
+              <div id='mitraInfoRekPusat' style='background:#0b0f19; padding:12px; border-radius:8px; border:1px dashed #38bdf8; font-size:0.8rem; color:#cbd5e1; margin-bottom:15px; text-align:center;'>Memuat rekening pusat...</div>
+
+              <div class='input-group' style='margin-bottom:10px;'>
+                  <input class='input-dark no-icon' id='inpMitraDepositNom' placeholder='Nominal Transfer Deposit (Min. 50000)' type='number' style='border-color:#10b981;'/>
+              </div>
+              <div class='input-group' style='margin-bottom:15px;'>
+                  <label style='font-size:0.7rem; color:#10b981;'><i class='fa-solid fa-camera'></i> Bukti Transfer ke Rekening Pusat (Wajib)</label>
+                  <input type='file' id='inpMitraFileBukti' accept='image/*' class='input-dark no-icon' style='border-color:#10b981; padding:8px; font-size:0.75rem;'/>
+              </div>
+              <button class='btn-cyan' id='btnMitraKirimDeposit' onclick='window.kirimDepositMitra()' style='background:#10b981; color:#fff;'><i class='fa-solid fa-check-double'></i> AJUKAN DEPOSIT STOK</button>
+
+              <h4 style='color:#facc15; margin:18px 0 8px 0; font-size:0.8rem;'><i class='fa-solid fa-clock-rotate-left'></i> RIWAYAT DEPOSIT SAYA</h4>
+              <div id='listRiwayatDepositMitra' style='max-height:180px; overflow-y:auto; background:#0b0f19; padding:10px; border-radius:8px; border:1px solid #334155; font-size:0.75rem;'>Memuat riwayat...</div>
+          </div>
+        </div>
+      </div>
+	
 		<!-- MODAL AKUNTANSI TIM (KHUSUS SULTAN/TEAM PUSAT) -->
       <div class='modal-overlay' id='modalAkuntansiTeam'>
         <div class='modal-card' style='max-width: 550px; border:1px solid #f1c40f; max-height:85vh; overflow-y:auto;'>
@@ -1731,7 +1810,7 @@
 	
 	  <script type='module'>
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 	import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-storage.js";
     
     // KONFIGURASI FIREBASE
@@ -2217,7 +2296,15 @@
     let docId = null; let myEmail = ""; let myUsername = ""; let myPass = ""; let myReferredBy = "";
     let myVrsc = 0; let mySpeed = 0; let expTime = 0; let expTimeMesin = 0; let edUser = 0; let edEmail = 0; let mySaldoRupiah = 0; let mySaldoPpob = 0; 
     let myVrscMaster = 0; let myRupiahMaster = 0; // BRANKAS KHUSUS TIM 
-    let isMining = false; let miningInt = null; let unsubSnapshot = null;
+    let mySaldoStokMitra = 0;
+    let myStakingTickets = 0;
+    let myStakingStatus = "IDLE";
+    let myDurasiTerkunci = 30;
+    let myStakingStart = 0;
+    let myStakingEnd = 0;
+    window.STAKING_DURASI_HARI = 30;
+    window.LIQUIDITY_POOL = { kas_masuk_mitra_total: 0, persen_alokasi_staking: 70, alokasi_cadangan_staking: 0, staking_aktif_berjalan: 0, saldo_deposit_digiflazz: 0, kewajiban_ppob_member: 0 };
+	let isMining = false; let miningInt = null; let unsubSnapshot = null;
     let unsubNotifGlobal = null; let unsubNotifPersonal = null;
     let globalNotifs = []; let personalNotifs = [];
     let vrscPriceRp = 2500; window.usdtPriceRp = 15500; let myPin = ""; let lastCheckin = 0; let lastTickMs = Date.now();
@@ -2361,7 +2448,7 @@
 
     function updateClaimTimer() {
         // --- LOCKDOWN TIM: HILANGKAN TOMBOL KLAIM ---
-        if (window.myProfileData && window.myProfileData.role && window.myProfileData.role.includes("TIM")) {
+        if (window.myProfileData && window.myProfileData.role && (window.myProfileData.role.includes("TIM") || String(window.myProfileData.role).toUpperCase() === "MITRA")) {
             let btn = document.getElementById('btnClaimGame');
             let tContainer = document.getElementById('claimTimerContainer');
             if(btn) btn.style.display = 'none';
@@ -2436,7 +2523,11 @@
         let elVrscM = document.getElementById('infoVrscMaster'); if(elVrscM) elVrscM.innerText = formatKripto(typeof myVrscMaster !== 'undefined' ? myVrscMaster : 0);
         let elIdrM = document.getElementById('infoIdrMaster'); if(elIdrM) elIdrM.innerText = "Rp " + (typeof myRupiahMaster !== 'undefined' ? myRupiahMaster : 0).toLocaleString('id-ID');
 		// --- SINKRON SALDO PPOB (MURNI IDR HASIL STAKING) ---
-        let elPpobMurni = document.getElementById('infoSaldoPpobMurni'); 
+        let elStokMitraDash = document.getElementById('dashSaldoStokMitra');
+        if(elStokMitraDash) elStokMitraDash.innerText = "Rp " + (mySaldoStokMitra || 0).toLocaleString('id-ID');
+        let elStokMitraMod = document.getElementById('mitraModalSaldoStok');
+        if(elStokMitraMod) elStokMitraMod.innerText = "Rp " + (mySaldoStokMitra || 0).toLocaleString('id-ID');
+		let elPpobMurni = document.getElementById('infoSaldoPpobMurni'); 
         if(elPpobMurni) elPpobMurni.innerText = "Rp " + (mySaldoPpob || 0).toLocaleString('id-ID');
         
         let topUsdt = document.getElementById('displayUsdt');
@@ -3346,18 +3437,16 @@
 
     window.prosesPpob = async () => {
         if(!myPin) return window.showToast("Buat PIN Transaksi di Profil dulu!");
-		let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
-        if (currentExpMesin < Date.now() || mySpeed <= 0) {
-            return msg('msgPpob', "Speed Mining tidak aktif! Beli Token Upgrade untuk mengakses layanan PPOB.", "error");
+        if (window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA") {
+            return msg('msgPpob', "Fitur PPOB tidak tersedia untuk akun Distributor Mitra.", "error");
         }
-		
+
         const jenis = document.getElementById('ppobJenis').value;
         const target = document.getElementById('ppobTarget').value.trim();
         const nomData = document.getElementById('ppobNominal').value;
         const inputPin = document.getElementById('ppobPin').value;
         const btn = document.getElementById('btnProsesPpob');
 
-        // Khusus QRIS, tangkap file gambarnya
         let fileQris = null;
         if (jenis === 'QRIS') {
             const inpFile = document.getElementById('inpQrisFile');
@@ -3368,73 +3457,82 @@
             }
         }
 
-        if(!target || !nomData || !inputPin) return msg('msgPpob', "Lengkapi semua form & PIN!", "error");
+        if(!jenis || !target || !nomData || !inputPin) return msg('msgPpob', "Lengkapi semua form & PIN!", "error");
         if(inputPin !== myPin) return msg('msgPpob', "PIN Transaksi Salah!", "error");
 
-        // hargaIdr adalah harga asli tagihan API dalam Rupiah
         const dataSplit = nomData.split('|');
-        const nominal = dataSplit[0]; // Biarkan tetap menjadi teks (Tidak dipaksa jadi angka)
-        const hargaIdr = Number(dataSplit[1]); // Hanya harga yang dipaksa jadi angka
+        const nominal = dataSplit[0];
+        const hargaIdr = Number(dataSplit[1]);
 
-        // Pengecekan Saldo PPOB Murni (Hasil Staking)
-        if((mySaldoPpob || 0) < hargaIdr) return msg('msgPpob', "Saldo PPOB Anda tidak mencukupi! Silakan kunci aset (Staking) terlebih dahulu.", "error");
+        if((mySaldoPpob || 0) < hargaIdr) return msg('msgPpob', "Saldo PPOB tidak mencukupi! Cairkan kontrak Staking terlebih dahulu.", "error");
 
         btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES...";
 
         try {
             let urlBuktiQris = "";
-            
-            // Jika QRIS, upload foto dulu ke Storage Firebase
             if (fileQris) {
                 btn.innerHTML = "<i class='fa-solid fa-cloud-arrow-up fa-bounce'></i> UPLOAD BUKTI QRIS...";
                 urlBuktiQris = await window.kompresGambarKeBase64(fileQris, 650, 0.6);
             }
 
-            // 1. Potong Saldo PPOB (Rupiah) secara presisi
-            mySaldoPpob -= hargaIdr;
-            await updateDoc(doc(db, "Akun_Publik", docId), { saldo_ppob: mySaldoPpob });
-            updateUI();
-
-            // 2. Catat Mutasi User
-            await addDoc(collection(db, "Mutasi_Mining"), { 
-                email: myEmail, 
-                jenis: "OUT", 
-                deskripsi: `PPOB: Beli ${jenis} ${nominal} (${target})`, 
-                nominal: hargaIdr, 
-                timestamp_local: Date.now() 
-            });
-
-            // 3. Catat di DB Transaksi PPOB (Kirim harga IDR untuk diproses Master Node)
             let finalStatusPpob = window.PPOB_AUTO_API ? "PENDING" : "MENUNGGU_ACC";
             let finalSnPesan = window.PPOB_AUTO_API ? "Menunggu Diproses API..." : "Menunggu Antrean Manual Pusat...";
 
-            let payloadTransaksi = {
-                email: myEmail,
-                username: myUsername,
-                jenis: jenis,
-                target: target,
-                nominal: nominal,
-                harga_bayar: hargaIdr, 
-                sn: finalSnPesan, 
-                status: finalStatusPpob,
-                waktu: serverTimestamp()
-            };
-            
-            // Jika ada foto QRIS, sisipkan linknya ke database!
-            if (urlBuktiQris !== "") {
-                payloadTransaksi.bukti_qris = urlBuktiQris;
-            }
+            await runTransaction(db, async (tx) => {
+                const userRef = doc(db, "Akun_Publik", docId);
+                const poolRef = doc(db, "System_Config", "liquidity_pool");
+                const userTx = await tx.get(userRef);
+                const poolTx = await tx.get(poolRef);
 
-            await addDoc(collection(db, "Transaksi_PPOB"), payloadTransaksi);
+                if (!userTx.exists()) throw "Akun tidak ditemukan!";
+                const saldoPpobServer = Number(userTx.data().saldo_ppob) || 0;
+                if (saldoPpobServer < hargaIdr) throw "Saldo PPOB di server tidak mencukupi!";
 
-            // 4. Catat Mutasi Pusat
-            await addDoc(collection(db, "Mutasi_Pusat"), { 
-                jenis: "PPOB_IN", 
-                nominal: hargaIdr, 
-                deskripsi: `PPOB [${finalStatusPpob}]: ${myUsername} Beli ${jenis} ${nominal}`, 
-                waktu: serverTimestamp() 
+                const saldoPpobBaru = saldoPpobServer - hargaIdr;
+                tx.update(userRef, { saldo_ppob: saldoPpobBaru });
+
+                if (poolTx.exists()) {
+                    const pData = poolTx.data();
+                    const kewajibanBaru = Math.max(0, (Number(pData.kewajiban_ppob_member) || 0) - hargaIdr);
+                    const updatePool = { kewajiban_ppob_member: kewajibanBaru, updated_at: serverTimestamp() };
+                    if (window.PPOB_AUTO_API) {
+                        updatePool.saldo_deposit_digiflazz = Math.max(0, (Number(pData.saldo_deposit_digiflazz) || 0) - hargaIdr);
+                    }
+                    tx.update(poolRef, updatePool);
+                }
+
+                let payloadTransaksi = {
+                    email: myEmail,
+                    username: myUsername,
+                    jenis: jenis,
+                    target: target,
+                    nominal: nominal,
+                    harga_bayar: hargaIdr,
+                    sn: finalSnPesan,
+                    status: finalStatusPpob,
+                    waktu: serverTimestamp()
+                };
+                if (urlBuktiQris !== "") payloadTransaksi.bukti_qris = urlBuktiQris;
+
+                tx.set(doc(collection(db, "Transaksi_PPOB")), payloadTransaksi);
+                tx.set(doc(collection(db, "Mutasi_Mining")), {
+                    email: myEmail,
+                    jenis: "OUT",
+                    deskripsi: `PPOB: Beli ${jenis} ${nominal} (${target})`,
+                    nominal: hargaIdr,
+                    timestamp_local: Date.now()
+                });
+                tx.set(doc(collection(db, "Mutasi_Pusat")), {
+                    jenis: "PPOB_IN",
+                    nominal: hargaIdr,
+                    deskripsi: `PPOB [${finalStatusPpob}]: ${myUsername} Beli ${jenis} ${nominal}`,
+                    waktu: serverTimestamp()
+                });
+
+                mySaldoPpob = saldoPpobBaru;
             });
 
+            updateUI();
             msg('msgPpob', "Pesanan Berhasil Diterima!", "ok");
             setTimeout(() => {
                 document.getElementById('msgPpob').style.display = 'none';
@@ -3443,11 +3541,10 @@
                 if (document.getElementById('inpQrisFile')) document.getElementById('inpQrisFile').value = '';
                 window.closeWalletModal('modalPPOB');
                 window.showToast("Pesanan PPOB Diterima & Sedang Diproses!");
-            }, 2500);
-
+            }, 2200);
         } catch(e) {
             console.error(e);
-            msg('msgPpob', "Gagal memproses transaksi. Pastikan foto tidak terlalu besar.", "error");
+            msg('msgPpob', typeof e === "string" ? e : "Gagal memproses transaksi PPOB.", "error");
         }
         btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-shopping-cart'></i> PROSES PEMBELIAN";
     };
@@ -3679,18 +3776,28 @@
 
                 let historisBeliPribadi = (userDoc.data().total_pembelian_mesin || 0) + hargaPaket;
 
+				let tiketStakingBaru = (Number(userDoc.data().staking_tickets) || 0) + 1;
+                let statusStakingLama = userDoc.data().staking_status || "IDLE";
+                let statusStakingBaru = statusStakingLama === "ACTIVE" ? "ACTIVE" : "READY";
+				
                 // 4. Update data ke database Firebase (Simpan total pembelian permanen)
                 transaction.update(userRef, { 
                     daftar_mesin: garasiMesin,
                     kecepatan_hash: mySpeed, 
                     biaya_aktivasi_current: biayaAktivasiBerikutnya,
-                    total_pembelian_mesin: historisBeliPribadi
+                    total_pembelian_mesin: historisBeliPribadi,
+                    staking_tickets: tiketStakingBaru,
+                    staking_status: statusStakingBaru
                 });
 
 				// Update memori lokal agar validasi VIP (PPOB/Staking) langsung mengenali pembelian baru ini
                 if(window.myProfileData) {
                     window.myProfileData.daftar_mesin = garasiMesin;
                     window.myProfileData.total_pembelian_mesin = historisBeliPribadi;
+					window.myProfileData.staking_tickets = tiketStakingBaru;
+                    window.myProfileData.staking_status = statusStakingBaru;
+                    myStakingTickets = tiketStakingBaru;
+                    myStakingStatus = statusStakingBaru;
                 }
 				
                 // =========================================================
@@ -5428,7 +5535,14 @@
           d.total_pembelian_mesin = akumulasiBeliMesin;
 
           mySaldoRupiah = d.saldo_rupiah || 0; mySaldoPpob = d.saldo_ppob || 0; edUser = d.edit_user || 0; edEmail = d.edit_email || 0;
-          
+
+		  mySaldoStokMitra = Number(d.saldo_stok_mitra) || 0;
+          myStakingTickets = Number(d.staking_tickets) || 0;
+          myStakingStatus = d.staking_status || (myStakingTickets > 0 ? "READY" : "IDLE");
+          myDurasiTerkunci = Number(d.durasi_hari_terkunci) || 30;
+          myStakingStart = Number(d.staking_start) || 0;
+          myStakingEnd = Number(d.staking_end) || 0;
+			
           localStorage.setItem("cisMinerDocId", docId); localStorage.setItem("cisMinerEmail", myEmail); localStorage.setItem("cisMinerUser", myUsername); localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisSpeed", mySpeed); localStorage.setItem("cisExp", expTime); localStorage.setItem("cisSaldoRp", mySaldoRupiah);
           
           document.getElementById('auth-screen').style.display='none'; document.getElementById('topNav').style.display='flex'; document.getElementById('screen-home').style.display='block'; document.getElementById('displayUser').innerText=myUsername; document.getElementById('profRefCode').value = myUsername;
@@ -5476,6 +5590,12 @@
 				  window.mySaldoUsdt = data.saldo_usdt || 0; 
                   myVrscMaster = data.saldo_vrsc_master || 0;   // SINKRON BRANKAS MASTER
                   myRupiahMaster = data.saldo_rupiah_master || 0; // SINKRON BRANKAS MASTER
+				  mySaldoStokMitra = Number(data.saldo_stok_mitra) || 0;
+                  myStakingTickets = Number(data.staking_tickets) || 0;
+                  myStakingStatus = data.staking_status || (myStakingTickets > 0 ? "READY" : "IDLE");
+                  myDurasiTerkunci = Number(data.durasi_hari_terkunci) || 30;
+                  myStakingStart = Number(data.staking_start) || 0;
+                  myStakingEnd = Number(data.staking_end) || 0;
                   window.STATUS_AKUN_USER = data.status_akun || "INACTIVE";
 
 				  // RADAR TIM PUSAT (SULTAN) & KUNCI STAKING
@@ -5484,29 +5604,71 @@
                   const menuStaking = document.getElementById('menuStakingSidebar');
                   const menuStakingDash = document.getElementById('menuStakingDash');
                   
-                  if (data.role && data.role.includes("TIM")) {
-                      if (menuTim) menuTim.style.display = 'flex';
-                      if (menuPortalMaster) menuPortalMaster.style.display = window.IS_PORTAL_TEAM_ACTIVE ? 'flex' : 'none'; // DIKONTROL DARI PUSAT
-                      if (menuStaking) menuStaking.style.display = 'none'; // Gembok mati Staking untuk Tim
-                      if (menuStakingDash) menuStakingDash.style.display = 'none';
-                      
-                      // KAWAT BERDURI (LOCKDOWN): Matikan Fitur Pribadi untuk TIM
-                      let menuUpDash = document.getElementById('menuUpgradeDash');
-                      let menuUpWall = document.getElementById('menuUpgradeWallet');
-                      let minCtrl = document.querySelector('.mining-controls'); // Tombol Start/Stop Mining
-                      
-                      if(menuUpDash) menuUpDash.style.display = 'none';
-                      if(menuUpWall) menuUpWall.style.display = 'none';
-                      if(minCtrl) minCtrl.style.display = 'none'; 
-                      
-                  } else {
+                  const menuMitra = document.getElementById('menuPanelMitra');
+                  const mitraCard = document.getElementById('mitraDashboardCard');
+                  const isMitraRole = String(data.role || "").toUpperCase() === "MITRA";
+                  const isTimRole = !isMitraRole && data.role && String(data.role).toUpperCase().includes("TIM");
+                  const memberHomeSelectors = ['#claimArea', '.top-stats-area', '.mining-info', '#miningVisualDash', '.mining-controls', '.grid-menu'];
+                  const memberSidebarTargets = ['screen-topup', 'screen-wallet', 'screen-p2p'];
+
+                  if (isMitraRole) {
+                      if (isMining) { let bStop = document.getElementById('btnStop'); if (bStop) bStop.click(); }
+                      if (menuMitra) menuMitra.style.display = 'flex';
+                      if (mitraCard) mitraCard.style.display = 'block';
                       if (menuTim) menuTim.style.display = 'none';
-                      
-                      // Buka kembali jika bukan TIM
+                      if (menuPortalMaster) menuPortalMaster.style.display = 'none';
+                      if (menuStaking) menuStaking.style.display = 'none';
+                      if (menuStakingDash) menuStakingDash.style.display = 'none';
+                      let menuPpobSide = document.getElementById('menuPpobSidebar');
+                      if (menuPpobSide) menuPpobSide.style.display = 'none';
+
+                      memberHomeSelectors.forEach(sel => {
+                          let el = document.querySelector('#screen-home ' + sel);
+                          if (el) el.style.display = 'none';
+                      });
+                      document.querySelectorAll('#sidebarMenu .menu-list li').forEach(li => {
+                          let oc = li.getAttribute('onclick') || '';
+                          if (memberSidebarTargets.some(t => oc.includes(t))) li.style.display = 'none';
+                      });
+                  } else if (isTimRole) {
+                      if (menuMitra) menuMitra.style.display = 'none';
+                      if (mitraCard) mitraCard.style.display = 'none';
+                      memberHomeSelectors.forEach(sel => {
+                          let el = document.querySelector('#screen-home ' + sel);
+                          if (el) el.style.display = '';
+                      });
+                      document.querySelectorAll('#sidebarMenu .menu-list li').forEach(li => {
+                          let oc = li.getAttribute('onclick') || '';
+                          if (memberSidebarTargets.some(t => oc.includes(t))) li.style.display = 'flex';
+                      });
+                      if (menuTim) menuTim.style.display = 'flex';
+                      if (menuPortalMaster) menuPortalMaster.style.display = window.IS_PORTAL_TEAM_ACTIVE ? 'flex' : 'none';
+                      if (menuStaking) menuStaking.style.display = 'none';
+                      if (menuStakingDash) menuStakingDash.style.display = 'none';
+
                       let menuUpDash = document.getElementById('menuUpgradeDash');
                       let menuUpWall = document.getElementById('menuUpgradeWallet');
                       let minCtrl = document.querySelector('.mining-controls');
-                      
+                      if(menuUpDash) menuUpDash.style.display = 'none';
+                      if(menuUpWall) menuUpWall.style.display = 'none';
+                      if(minCtrl) minCtrl.style.display = 'none';
+                  } else {
+                      if (menuMitra) menuMitra.style.display = 'none';
+                      if (mitraCard) mitraCard.style.display = 'none';
+                      if (menuTim) menuTim.style.display = 'none';
+                      if (menuPortalMaster) menuPortalMaster.style.display = 'none';
+                      memberHomeSelectors.forEach(sel => {
+                          let el = document.querySelector('#screen-home ' + sel);
+                          if (el) el.style.display = '';
+                      });
+                      document.querySelectorAll('#sidebarMenu .menu-list li').forEach(li => {
+                          let oc = li.getAttribute('onclick') || '';
+                          if (memberSidebarTargets.some(t => oc.includes(t))) li.style.display = 'flex';
+                      });
+
+                      let menuUpDash = document.getElementById('menuUpgradeDash');
+                      let menuUpWall = document.getElementById('menuUpgradeWallet');
+                      let minCtrl = document.querySelector('.mining-controls');
                       if(menuUpDash) menuUpDash.style.display = 'flex';
                       if(menuUpWall) menuUpWall.style.display = 'flex';
                       if(minCtrl) minCtrl.style.display = 'flex';
@@ -5611,7 +5773,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                       if (document.getElementById('modalP2P').style.display === 'flex' || document.getElementById('modalBeliP2P').style.display === 'flex' || document.getElementById('modalUploadTF').style.display === 'flex') return;
 
                       const tNav = document.getElementById('topNav'); if(tNav) tNav.style.display = 'flex';
-                      const gMenu = document.querySelector('.grid-menu'); if(gMenu) gMenu.style.display = 'grid';
+                      const gMenu = document.querySelector('.grid-menu'); if(gMenu) gMenu.style.display = isMitraRole ? 'none' : 'grid';
                       const topupCloseBtn = document.querySelector('#modalTopup .btn-close-modal'); 
                       if(topupCloseBtn) topupCloseBtn.style.display = 'block'; 
                       
@@ -5630,7 +5792,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                   } else {
                       // NORMAL (AKTIF)
                       const tNav = document.getElementById('topNav'); if(tNav) tNav.style.display = 'flex';
-                      const gMenu = document.querySelector('.grid-menu'); if(gMenu) gMenu.style.display = 'grid';
+                      const gMenu = document.querySelector('.grid-menu'); if(gMenu) gMenu.style.display = isMitraRole ? 'none' : 'grid';
                       const topupCloseBtn = document.querySelector('#modalTopup .btn-close-modal'); 
                       if(topupCloseBtn) topupCloseBtn.style.display = 'block'; 
                   }
@@ -5873,33 +6035,21 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         const originalOpenWalletModal = window.openWalletModal;
         window.openWalletModal = async (id) => {
             if (id === 'modalPPOB' || id === 'modalStaking') {
-                // VALIDASI SYARAT AKTIF SPEED MINING / MASA TENGGANG
-                let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
-                if (currentExpMesin < Date.now() || mySpeed <= 0) {
-                    window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses fitur ini.");
-                    return; // Hentikan eksekusi
+                let roleUp = window.myProfileData ? String(window.myProfileData.role || "").toUpperCase() : "MEMBER";
+                if (roleUp === "MITRA") {
+                    window.showToast("Fitur ini dikunci pada akun Distributor Mitra.");
+                    return;
                 }
-                
-                let hasil = await window.cekSyaratVIP();
-                if (!hasil.lolos) {
-                    window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
-                    return; // Hentikan eksekusi
-                } else {
-                    // Paksa update teks visualnya agar tidak nyangkut pesan "Memuat data..."
-                    let teksWaktu = "";
-                    let sisaMs = hasil.waktuAksesPPOB - Date.now();
-                    let d = Math.floor(sisaMs / 86400000);
-                    let h = Math.floor((sisaMs % 86400000) / 3600000);
-                    teksWaktu = `${d} Hari ${h} Jam (+Bonus dari ${hasil.jumlahRef} Downline)`;
-                    
-                    let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
-                    if (elAksesInfo) { elAksesInfo.innerText = teksWaktu; elAksesInfo.style.color = "#f1c40f"; }
-                    
-                    let elAksesInfoStaking = document.getElementById('sisaWaktuLayananVIPStaking');
-                    if (elAksesInfoStaking) { elAksesInfoStaking.innerText = teksWaktu; elAksesInfoStaking.style.color = "#f1c40f"; }
+                if (id === 'modalStaking' && roleUp.includes("TIM")) {
+                    window.showToast("Fitur Staking tidak tersedia untuk akun Tim.");
+                    return;
+                }
+                let mySafeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : expTime;
+                if ((window.REQ_PERPANJANG && mySafeExp > 0 && Date.now() > mySafeExp) || window.STATUS_AKUN_USER === "INACTIVE") {
+                    window.showToast("🔒 AKSES DITOLAK: Masa Aktif Akun (REG) habis! Silakan perpanjang.");
+                    return;
                 }
             }
-            // Lanjutkan membuka modal jika lolos atau bukan modal VIP
             originalOpenWalletModal(id);
         };
 
@@ -5914,28 +6064,76 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         window.targetWaktuExpireVIP = 0;
         window.timerCountdownVIP = null;
 
-        window.jalankanDetakCountdownVIP = () => {
-            if (window.timerCountdownVIP) clearInterval(window.timerCountdownVIP);
-            window.timerCountdownVIP = setInterval(() => {
-                let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
-                let elAksesInfoStaking = document.getElementById('sisaWaktuLayananVIPStaking2');
+        window.renderStatusTimerStaking = () => {
+            let lblHeader = document.getElementById('lblHeaderStatusStaking');
+            let elMain = document.getElementById('sisaWaktuLayananVIPStaking2');
+            let elSub = document.getElementById('subInfoStatusStaking');
+            let btnStk = document.getElementById('btnProsesStaking');
+            let elKuota = document.getElementById('stakeInfoKuotaPool');
+            let elDescDur = document.getElementById('lblDurasiStakingDesc');
 
-                if (window.targetWaktuExpireVIP > Date.now()) {
-                    let sisaMs = window.targetWaktuExpireVIP - Date.now();
+            let durasiGlobal = Number(window.STAKING_DURASI_HARI) || 30;
+            if (elDescDur) elDescDur.innerText = durasiGlobal;
+
+            let pool = window.LIQUIDITY_POOL || {};
+            let sisaPool = Math.max(0, (Number(pool.alokasi_cadangan_staking) || 0) - (Number(pool.staking_aktif_berjalan) || 0));
+            if (elKuota) {
+                elKuota.innerText = "Rp " + sisaPool.toLocaleString('id-ID');
+                elKuota.style.color = sisaPool >= 10000 ? "#4ade80" : "#ef4444";
+            }
+
+            let kontrakAktif = (window.dataStakingLokal || []).filter(k => k.status === "LOCKED");
+            if (kontrakAktif.length > 0) {
+                let terdekat = kontrakAktif.reduce((min, k) => (k.waktu_cair_ms < min.waktu_cair_ms ? k : min), kontrakAktif[0]);
+                let sisaMs = Math.max(0, terdekat.waktu_cair_ms - Date.now());
+                if (lblHeader) lblHeader.innerHTML = "<i class='fa-solid fa-stopwatch'></i> SISA WAKTU KONTRAK STAKING AKTIF";
+                if (sisaMs <= 0) {
+                    if (elMain) { elMain.innerText = "SIAP DICAIRKAN KE PPOB!"; elMain.style.color = "#4ade80"; }
+                } else {
                     let d = Math.floor(sisaMs / 86400000);
                     let h = Math.floor((sisaMs % 86400000) / 3600000).toString().padStart(2, '0');
                     let m = Math.floor((sisaMs % 3600000) / 60000).toString().padStart(2, '0');
                     let s = Math.floor((sisaMs % 60000) / 1000).toString().padStart(2, '0');
-                    let teksDetak = `${d} Hari ${h}:${m}:${s}`;
-
-                    if (elAksesInfo) { elAksesInfo.innerText = teksDetak; elAksesInfo.style.color = "#f1c40f"; }
-                    if (elAksesInfoStaking) { elAksesInfoStaking.innerText = teksDetak; elAksesInfoStaking.style.color = "#4ade80"; }
+                    if (elMain) { elMain.innerText = `${d} Hari ${h}:${m}:${s}`; elMain.style.color = "#4ade80"; }
                 }
+                if (elSub) elSub.innerHTML = `Tiket Staking Tersisa: <b style='color:#38bdf8;'>${myStakingTickets} Tiket</b> • Tenor Baru: <b>${durasiGlobal} Hari</b>`;
+            } else {
+                if (lblHeader) lblHeader.innerHTML = "<i class='fa-solid fa-ticket'></i> STATUS HAK AKSES STAKING";
+                if (myStakingTickets > 0) {
+                    if (elMain) { elMain.innerText = `TIKET TERSEDIA (${myStakingTickets}x)`; elMain.style.color = "#4ade80"; }
+                    if (elSub) elSub.innerText = `Durasi Kunci: ${durasiGlobal} Hari — hitung mundur dimulai saat Anda menekan Mulai Staking.`;
+                } else {
+                    if (elMain) { elMain.innerText = "BELUM ADA TIKET STAKING"; elMain.style.color = "#ef4444"; }
+                    if (elSub) elSub.innerText = "Upgrade Speed (MINING) untuk mendapatkan tiket Staking baru.";
+                }
+            }
 
-                // Detakkan juga hitungan mundur pada daftar kontrak staking jika modal Staking sedang terbuka
+            if (btnStk && !btnStk.innerHTML.includes("MEMPROSES")) {
+                if (sisaPool < 10000) {
+                    btnStk.disabled = true;
+                    btnStk.style.opacity = "0.6";
+                    btnStk.innerHTML = "<i class='fa-solid fa-ban'></i> KUOTA POOL STAKING PENUH";
+                } else if (myStakingTickets <= 0) {
+                    btnStk.disabled = true;
+                    btnStk.style.opacity = "0.6";
+                    btnStk.innerHTML = "<i class='fa-solid fa-lock'></i> UPGRADE SPEED UNTUK TIKET STAKING";
+                } else {
+                    btnStk.disabled = false;
+                    btnStk.style.opacity = "1";
+                    btnStk.innerHTML = `<i class='fa-solid fa-lock'></i> MULAI STAKING (${durasiGlobal} HARI)`;
+                }
+            }
+        };
+
+        window.jalankanDetakCountdownVIP = () => {
+            if (window.timerCountdownVIP) clearInterval(window.timerCountdownVIP);
+            window.timerCountdownVIP = setInterval(() => {
                 let modStaking = document.getElementById('modalStaking');
-                if (modStaking && modStaking.style.display === 'flex' && window.dataStakingLokal && window.dataStakingLokal.length > 0) {
-                    window.renderPnlStakingLokal();
+                if (modStaking && modStaking.style.display === 'flex') {
+                    window.renderStatusTimerStaking();
+                    if (window.dataStakingLokal && window.dataStakingLokal.length > 0) {
+                        window.renderPnlStakingLokal();
+                    }
                 }
             }, 1000);
         };
@@ -5945,25 +6143,17 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             const menuSwap = document.getElementById('menuSwapUsdtSidebar');
             const menuStakingSide = document.getElementById('menuStakingSidebar');
             const menuStakingDash = document.getElementById('menuStakingDash');
-            let isTim = (window.myProfileData && window.myProfileData.role && window.myProfileData.role.includes("TIM"));
-            
-            if (menuSwap) menuSwap.style.display = (!window.GLOBAL_PPOB_ACTIVE || isTim) ? 'none' : 'flex';
-            if (menuPpob) menuPpob.style.display = (!window.GLOBAL_PPOB_ACTIVE) ? 'none' : 'flex';
-            if (menuStakingSide) menuStakingSide.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim) ? 'none' : 'flex';
-            if (menuStakingDash) menuStakingDash.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim) ? 'none' : 'flex';
+            let roleUp = window.myProfileData ? String(window.myProfileData.role || "").toUpperCase() : "MEMBER";
+            let isMitra = roleUp === "MITRA";
+            let isTim = !isMitra && roleUp.includes("TIM");
 
-            let hasil = await window.cekSyaratVIP();
-            let elAksesInfo = document.getElementById('sisaWaktuLayananVIP');
-            let elAksesInfoStaking = document.getElementById('sisaWaktuLayananVIPStaking2');
-            
-            if (!hasil.lolos) {
-                window.targetWaktuExpireVIP = 0;
-                if(elAksesInfo) { elAksesInfo.innerText = "Terkunci: " + hasil.pesan; elAksesInfo.style.color = "#ef4444"; }
-                if(elAksesInfoStaking) { elAksesInfoStaking.innerText = "Terkunci: " + hasil.pesan; elAksesInfoStaking.style.color = "#ef4444"; }
-            } else {
-                window.targetWaktuExpireVIP = hasil.waktuAksesPPOB;
-                window.jalankanDetakCountdownVIP();
-            }
+            if (menuSwap) menuSwap.style.display = (!window.GLOBAL_PPOB_ACTIVE || isTim || isMitra) ? 'none' : 'flex';
+            if (menuPpob) menuPpob.style.display = (!window.GLOBAL_PPOB_ACTIVE || isMitra) ? 'none' : 'flex';
+            if (menuStakingSide) menuStakingSide.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim || isMitra) ? 'none' : 'flex';
+            if (menuStakingDash) menuStakingDash.style.display = (!window.GLOBAL_STAKING_ACTIVE || isTim || isMitra) ? 'none' : 'flex';
+
+            window.renderStatusTimerStaking();
+            window.jalankanDetakCountdownVIP();
         };
 
         // 4. RADAR LISTENER FIREBASE (PPOB & RENDER MENU ON/OFF)
@@ -6010,9 +6200,20 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 window.PERSEN_CADANGAN_P2P_STAKING = dStk.persen_cadangan_kas !== undefined ? Number(dStk.persen_cadangan_kas) : 20;
                 window.PERSEN_CADANGAN_SETOR_STAKING = dStk.persen_cadangan_setoran !== undefined ? Number(dStk.persen_cadangan_setoran) : 30;
                 window.PLAFON_MAKS_PROFIT_STAKING = dStk.plafon_profit_kontrak !== undefined ? Number(dStk.plafon_profit_kontrak) : 15;
+				window.STAKING_DURASI_HARI = Number(dStk.staking_durasi_hari) > 0 ? Number(dStk.staking_durasi_hari) : 30;
                 window.evaluasiAksesVIPLayanan(); 
             } else { window.GLOBAL_STAKING_ACTIVE = false; window.evaluasiAksesVIPLayanan(); }
         });
+
+		onSnapshot(doc(db, "System_Config", "liquidity_pool"), (poolSnap) => {
+            if (poolSnap.exists()) {
+                window.LIQUIDITY_POOL = poolSnap.data();
+            } else {
+                window.LIQUIDITY_POOL = { kas_masuk_mitra_total: 0, persen_alokasi_staking: 70, alokasi_cadangan_staking: 0, staking_aktif_berjalan: 0, saldo_deposit_digiflazz: 0, kewajiban_ppob_member: 0 };
+            }
+            if (typeof window.renderStatusTimerStaking === "function") window.renderStatusTimerStaking();
+        });
+		
 		// --- END RADAR GEMBOK BERLAPIS ---
 
 		// RADAR SAKLAR AUTO P2P
@@ -6026,26 +6227,26 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
         });
 
 		window.bukaMenuPPOB = async () => {
-            let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
-            if (currentExpMesin < Date.now() || mySpeed <= 0) {
-                return window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses PPOB.");
+            if (!window.GLOBAL_PPOB_ACTIVE) return window.showToast("Layanan PPOB sedang nonaktif.");
+            let roleUp = window.myProfileData ? String(window.myProfileData.role || "").toUpperCase() : "MEMBER";
+            if (roleUp === "MITRA") return window.showToast("Fitur PPOB dikunci untuk akun Distributor Mitra.");
+            let mySafeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : expTime;
+            if ((window.REQ_PERPANJANG && mySafeExp > 0 && Date.now() > mySafeExp) || window.STATUS_AKUN_USER === "INACTIVE") {
+                return window.showToast("🔒 AKSES DITOLAK: Masa Aktif Akun (REG) habis! Silakan perpanjang.");
             }
-            let hasil = await window.cekSyaratVIP();
-            if (!hasil.lolos) {
-                return window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
-            }
-            window.toggleSidebar(); // Tutup sidebar dulu
-            window.openWalletModal('modalPPOB'); // Baru buka modal
+            window.toggleSidebar();
+            window.openWalletModal('modalPPOB');
         };
 		
         window.openStakingModal = async () => {
-            let currentExpMesin = expTimeMesin > 0 ? expTimeMesin : (parseInt(localStorage.getItem("cisExpMesin")) || 0);
-            if (currentExpMesin < Date.now() || mySpeed <= 0) {
-                return window.showToast("🔒 AKSES DITOLAK: Speed Mining Anda tidak aktif! Beli Token Upgrade (MINING) untuk mengakses Staking.");
+            if (!window.GLOBAL_STAKING_ACTIVE) return window.showToast("Layanan Staking sedang nonaktif.");
+            let roleUp = window.myProfileData ? String(window.myProfileData.role || "").toUpperCase() : "MEMBER";
+            if (roleUp === "MITRA" || roleUp.includes("TIM")) {
+                return window.showToast("Fitur Staking hanya tersedia untuk akun Member.");
             }
-            let hasil = await window.cekSyaratVIP();
-            if (!hasil.lolos) {
-                return window.showToast("🔒 AKSES DITOLAK: " + hasil.pesan);
+            let mySafeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : expTime;
+            if ((window.REQ_PERPANJANG && mySafeExp > 0 && Date.now() > mySafeExp) || window.STATUS_AKUN_USER === "INACTIVE") {
+                return window.showToast("🔒 AKSES DITOLAK: Masa Aktif Akun (REG) habis! Silakan perpanjang.");
             }
             window.closeWalletModal('modalPPOB');
             document.getElementById('modalStaking').style.display = 'flex';
@@ -6055,8 +6256,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             document.getElementById('inpStakingPin').value = "";
             document.getElementById('estStakingVrsc').innerText = "0.000000 VRSC";
             if (typeof window.muatChartStakingVRSC === "function") window.muatChartStakingVRSC(1);
+            await window.loadRiwayatStakingUser();
             window.evaluasiAksesVIPLayanan();
-            window.loadRiwayatStakingUser();
         };
 
 		window.showSupportResistanceStaking = false;
@@ -6387,90 +6588,116 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             if (!window.isLivePriceReady) {
                 return window.showToast("Kurs Live VRSC belum terhubung (Mode Backup). Tunggu sebentar lalu coba lagi.");
             }
+            if (myStakingTickets <= 0) {
+                return window.showToast("Belum ada Tiket Staking! Lakukan Upgrade Speed terlebih dahulu.");
+            }
+
             let rp = parseInt(document.getElementById('inpStakingRp').value) || 0;
             let pin = document.getElementById('inpStakingPin').value;
             let harga = vrscPriceRp;
-            
+            let durasiHari = Number(window.STAKING_DURASI_HARI) || 30;
+
             if (rp < 10000) return window.showToast("Minimal Staking Rp 10.000");
             if (rp > (mySaldoRupiah || 0)) return window.showToast("Saldo Rupiah tidak cukup!");
             if (pin !== myPin) return window.showToast("PIN Transaksi Salah!");
+
+            let estimasiKewajiban = Math.ceil(rp * (1 + ((Number(window.PLAFON_MAKS_PROFIT_STAKING) || 15) / 100)));
+            let confirmMsg = `Anda akan menggunakan 1 Tiket Staking dan mengunci Rp ${rp.toLocaleString('id-ID')} selama ${durasiHari} Hari.\n\nKontrak tercatat sebesar: ${(rp/harga).toFixed(6)} VRSC.\nSetelah ${durasiHari} hari, tombol Cairkan ke PPOB akan aktif sesuai kurs Live VRSC.\n\nLanjutkan?`;
+            if (!confirm(confirmMsg)) return;
 
             let btn = document.getElementById('btnProsesStaking');
             btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES..."; btn.disabled = true;
 
             try {
-                // 1. Cek Kuota Global Staking
-                const snapStaking = await getDocs(query(collection(db, "Data_Staking"), where("status", "==", "LOCKED")));
-                let totalTerkunciSaatIni = 0;
-                snapStaking.forEach(d => {
-                    totalTerkunciSaatIni += (Number(d.data().modal_idr) || 0);
-                });
-
-                let limitGlobal = 10000000;
-                const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "STAKING_STATUS")));
-                if (!confSnap.empty && confSnap.docs[0].data().kuota_global_staking) {
-                    limitGlobal = parseInt(confSnap.docs[0].data().kuota_global_staking) || 10000000;
-                }
-                
-                if ((totalTerkunciSaatIni + rp) > limitGlobal) {
-                    window.showToast(`GAGAL: Kuota Global Staking Penuh! Sisa kuota saat ini: Rp ${Math.max(0, limitGlobal - totalTerkunciSaatIni).toLocaleString('id-ID')}`);
-                    btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
-                    return;
-                }
-
-                let confirmMsg = `Anda akan mengunci Rp ${rp.toLocaleString('id-ID')} selama 30 Hari.\n\nSistem mencatat kontrak Anda sebagai: ${(rp/harga).toFixed(6)} VRSC.\nNanti saat cair, Rupiah Anda mengikuti harga VRSC 30 hari ke depan sesuai kapasitas likuiditas ekosistem.\n\nLanjutkan?`;
-                if (!confirm(confirmMsg)) {
-                    btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
-                    return;
-                }
-
                 let lockedVrsc = rp / harga;
-                let tglCair = Date.now() + (30 * 86400000);
+                let nowMs = Date.now();
+                let tglCair = nowMs + (durasiHari * 86400000);
 
-                // 2. Eksekusi Atomik dengan runTransaction (Anti Double-Spend / Klik Ganda)
                 await runTransaction(db, async (transaction) => {
                     const userRef = doc(db, "Akun_Publik", docId);
+                    const poolRef = doc(db, "System_Config", "liquidity_pool");
                     const userDoc = await transaction.get(userRef);
+                    const poolDoc = await transaction.get(poolRef);
+
                     if (!userDoc.exists()) throw "Akun tidak ditemukan!";
 
-                    const saldoServer = Number(userDoc.data().saldo_rupiah) || 0;
+                    const uServer = userDoc.data();
+                    const tiketServer = Number(uServer.staking_tickets) || 0;
+                    if (tiketServer < 1) throw "Tiket Staking habis! Upgrade Speed untuk mendapatkan tiket.";
+
+                    const saldoServer = Number(uServer.saldo_rupiah) || 0;
                     if (saldoServer < rp) throw "Saldo Rupiah di server tidak mencukupi!";
 
+                    const pData = poolDoc.exists() ? poolDoc.data() : {};
+                    const cadanganPool = Number(pData.alokasi_cadangan_staking) || 0;
+                    const berjalanPool = Number(pData.staking_aktif_berjalan) || 0;
+                    const sisaPool = cadanganPool - berjalanPool;
+                    if (sisaPool < estimasiKewajiban) {
+                        throw `Kuota Pool Staking Penuh! Sisa cadangan: Rp ${Math.max(0, sisaPool).toLocaleString('id-ID')}`;
+                    }
+
                     const saldoBaru = saldoServer - rp;
-                    transaction.update(userRef, { saldo_rupiah: saldoBaru });
+                    const tiketBaru = tiketServer - 1;
+
+                    transaction.update(userRef, {
+                        saldo_rupiah: saldoBaru,
+                        staking_tickets: tiketBaru,
+                        staking_status: "ACTIVE",
+                        durasi_hari_terkunci: durasiHari,
+                        staking_start: nowMs,
+                        staking_end: tglCair
+                    });
+
+                    transaction.set(poolRef, {
+                        staking_aktif_berjalan: berjalanPool + estimasiKewajiban,
+                        updated_at: serverTimestamp()
+                    }, { merge: true });
 
                     const newStakingRef = doc(collection(db, "Data_Staking"));
                     transaction.set(newStakingRef, {
                         email: myEmail,
                         username: myUsername,
                         modal_idr: rp,
+                        kewajiban_pool_idr: estimasiKewajiban,
+                        durasi_hari_terkunci: durasiHari,
                         harga_masuk_vrsc: harga,
                         jumlah_vrsc_locked: lockedVrsc,
                         waktu_mulai: serverTimestamp(),
+                        waktu_mulai_ms: nowMs,
                         waktu_cair_ms: tglCair,
                         status: "LOCKED"
                     });
 
-                    const newMutasiRef = doc(collection(db, "Mutasi_Mining"));
-                    transaction.set(newMutasiRef, {
+                    transaction.set(doc(collection(db, "Mutasi_Mining")), {
                         email: myEmail,
                         jenis: "OUT",
-                        deskripsi: `STAKING: Kunci Saldo 30 Hari`,
+                        deskripsi: `STAKING: Kunci Saldo ${durasiHari} Hari`,
                         nominal: rp,
-                        timestamp_local: Date.now()
+                        timestamp_local: nowMs
                     });
 
                     mySaldoRupiah = saldoBaru;
+                    myStakingTickets = tiketBaru;
+                    myStakingStatus = "ACTIVE";
+                    myDurasiTerkunci = durasiHari;
+                    myStakingStart = nowMs;
+                    myStakingEnd = tglCair;
                 });
 
                 localStorage.setItem("cisSaldoRp", mySaldoRupiah);
-                window.showToast("Staking Berhasil! Saldo dikunci 30 Hari.");
+                window.showToast(`Staking Berhasil! Saldo dikunci ${durasiHari} Hari.`);
                 updateUI();
-                window.openStakingModal();
+                await window.loadRiwayatStakingUser();
+                window.renderStatusTimerStaking();
+                document.getElementById('inpStakingRp').value = "";
+                document.getElementById('inpStakingPin').value = "";
+                document.getElementById('estStakingVrsc').innerText = "0.000000 VRSC";
+                document.getElementById('stakeInfoSaldo').innerText = "Rp " + (mySaldoRupiah || 0).toLocaleString('id-ID');
             } catch(e) {
                 window.showToast(typeof e === "string" ? e : "Gagal memproses Staking. Cek koneksi.");
             }
-            btn.innerHTML = "<i class='fa-solid fa-lock'></i> KUNCI SALDO 30 HARI"; btn.disabled = false;
+            btn.disabled = false;
+            window.renderStatusTimerStaking();
         };
 
         window.dataStakingLokal = [];
@@ -6555,67 +6782,96 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             return Math.floor(modalAwal + profitDisetujui);
         };
 
-        // --- MESIN PENCAIR STAKING OTOMATIS (ANTI DOUBLE-CLAIM DENGAN TRANSACTION) ---
-        setInterval(async () => {
-            if (!myEmail || !docId || window.dataStakingLokal.length === 0 || window.sedangMencairkanStaking) return;
-            if (!window.isLivePriceReady) return; // Jangan cairkan jika harga belum Live
+        // --- MESIN PENCAIRAN KONTRAK STAKING KE PPOB (ATOMIK & SINKRON LIQUIDITY POOL) ---
+        window.cairkanStakingKePpob = async (stakingId) => {
+            if (!myEmail || !docId || window.sedangMencairkanStaking) return;
+            if (!window.isLivePriceReady) {
+                return window.showToast("Kurs Live VRSC belum siap. Tunggu sebentar lalu coba lagi.");
+            }
+
+            let targetKontrak = (window.dataStakingLokal || []).find(item => item.id === stakingId);
+            if (!targetKontrak) return window.showToast("Data kontrak tidak ditemukan.");
+            if (Date.now() < targetKontrak.waktu_cair_ms) return window.showToast("Kontrak belum jatuh tempo.");
 
             window.sedangMencairkanStaking = true;
             try {
-                let now = Date.now();
+                await window.hitungKasNyataAdmin();
                 let hargaLive = vrscPriceRp;
+                let nilaiCairIdr = window.hitungNilaiStakingAman(targetKontrak, hargaLive);
+                let sisaKontrakLain = (window.dataStakingLokal || []).filter(item => item.id !== stakingId && item.status === "LOCKED").length;
+                let berhasilCair = false;
 
-                for (let x of window.dataStakingLokal) {
-                    if (x.status === "LOCKED" && now >= x.waktu_cair_ms) {
-                        await window.hitungKasNyataAdmin();
-                        let nilaiCairIdr = window.hitungNilaiStakingAman(x, hargaLive);
-                        let berhasilCair = false;
+                await runTransaction(db, async (transaction) => {
+                    const stkRef = doc(db, "Data_Staking", stakingId);
+                    const userRef = doc(db, "Akun_Publik", docId);
+                    const poolRef = doc(db, "System_Config", "liquidity_pool");
 
-                        await runTransaction(db, async (transaction) => {
-                            const stkRef = doc(db, "Data_Staking", x.id);
-                            const userRef = doc(db, "Akun_Publik", docId);
-                            const stkDoc = await transaction.get(stkRef);
-                            const userDoc = await transaction.get(userRef);
+                    const stkDoc = await transaction.get(stkRef);
+                    const userDoc = await transaction.get(userRef);
+                    const poolDoc = await transaction.get(poolRef);
 
-                            // Kunci utama anti double-claim dari 2 tab/perangkat
-                            if (!stkDoc.exists() || stkDoc.data().status !== "LOCKED" || !userDoc.exists()) return;
-
-                            // Baca saldo_ppob langsung dari server agar saldo lama tidak pernah tertimpa 0
-                            const saldoPpobServer = Number(userDoc.data().saldo_ppob) || 0;
-                            const saldoPpobBaru = saldoPpobServer + nilaiCairIdr;
-
-                            transaction.update(userRef, { saldo_ppob: saldoPpobBaru });
-                            transaction.update(stkRef, {
-                                status: "CAIR",
-                                harga_keluar_vrsc: hargaLive,
-                                nilai_cair_idr: nilaiCairIdr,
-                                waktu_cair_aktual: serverTimestamp()
-                            });
-                            transaction.set(doc(collection(db, "Mutasi_Mining")), {
-                                email: myEmail,
-                                jenis: "IN",
-                                deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`,
-                                nominal: nilaiCairIdr,
-                                timestamp_local: Date.now()
-                            });
-
-                            mySaldoPpob = saldoPpobBaru;
-                            berhasilCair = true;
-                        });
-
-                        if (berhasilCair) {
-                            window.showToast(`🎉 STAKING MATANG! Rp ${nilaiCairIdr.toLocaleString('id-ID')} masuk ke Saldo PPOB.`);
-                            await window.loadRiwayatStakingUser();
-                            updateUI();
-                        }
+                    if (!stkDoc.exists() || stkDoc.data().status !== "LOCKED" || !userDoc.exists()) {
+                        throw "Kontrak sudah dicairkan sebelumnya.";
                     }
+                    if (Date.now() < Number(stkDoc.data().waktu_cair_ms || 0)) {
+                        throw "Kontrak belum jatuh tempo.";
+                    }
+
+                    const uData = userDoc.data();
+                    const saldoPpobBaru = (Number(uData.saldo_ppob) || 0) + nilaiCairIdr;
+                    const tiketServer = Number(uData.staking_tickets) || 0;
+                    const statusBaru = sisaKontrakLain > 0 ? "ACTIVE" : (tiketServer > 0 ? "READY" : "IDLE");
+
+                    const updateUser = {
+                        saldo_ppob: saldoPpobBaru,
+                        staking_status: statusBaru
+                    };
+                    if (sisaKontrakLain === 0) {
+                        updateUser.staking_start = 0;
+                        updateUser.staking_end = 0;
+                    }
+                    transaction.update(userRef, updateUser);
+
+                    transaction.update(stkRef, {
+                        status: "CAIR",
+                        harga_keluar_vrsc: hargaLive,
+                        nilai_cair_idr: nilaiCairIdr,
+                        waktu_cair_aktual: serverTimestamp()
+                    });
+
+                    const kewajibanLepas = Number(stkDoc.data().kewajiban_pool_idr || stkDoc.data().modal_idr || 0);
+                    const pData = poolDoc.exists() ? poolDoc.data() : {};
+                    transaction.set(poolRef, {
+                        staking_aktif_berjalan: Math.max(0, (Number(pData.staking_aktif_berjalan) || 0) - kewajibanLepas),
+                        kewajiban_ppob_member: (Number(pData.kewajiban_ppob_member) || 0) + nilaiCairIdr,
+                        updated_at: serverTimestamp()
+                    }, { merge: true });
+
+                    transaction.set(doc(collection(db, "Mutasi_Mining")), {
+                        email: myEmail,
+                        jenis: "IN",
+                        deskripsi: `CAIR STAKING: Masuk ke Saldo PPOB`,
+                        nominal: nilaiCairIdr,
+                        timestamp_local: Date.now()
+                    });
+
+                    mySaldoPpob = saldoPpobBaru;
+                    myStakingStatus = statusBaru;
+                    berhasilCair = true;
+                });
+
+                if (berhasilCair) {
+                    window.showToast(`🎉 CAIR SUKSES! Rp ${nilaiCairIdr.toLocaleString('id-ID')} masuk ke Saldo PPOB.`);
+                    await window.loadRiwayatStakingUser();
+                    window.renderStatusTimerStaking();
+                    updateUI();
                 }
             } catch (e) {
-                console.log("Gagal mencairkan staking:", e);
+                window.showToast(typeof e === "string" ? e : "Gagal mencairkan Staking.");
             } finally {
                 window.sedangMencairkanStaking = false;
             }
-        }, 10000);
+        };
         // --- END MESIN ---
 
         window.loadRiwayatStakingUser = async () => {
@@ -6672,7 +6928,10 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 let h = Math.floor((sisaMs % 86400000) / 3600000).toString().padStart(2, '0');
                 let m = Math.floor((sisaMs % 3600000) / 60000).toString().padStart(2, '0');
                 let s = Math.floor((sisaMs % 60000) / 1000).toString().padStart(2, '0');
-                let teksCountdownStaking = `${d}H ${h}:${m}:${s}`;
+                let siapCair = sisaMs <= 0;
+                let tenorKontrak = Number(x.durasi_hari_terkunci) || 30;
+                let teksCountdownStaking = siapCair ? "JATUH TEMPO" : `${d}H ${h}:${m}:${s}`;
+                let btnCairHtml = siapCair ? `<button onclick='window.cairkanStakingKePpob("${x.id}")' style='width:100%; margin-top:10px; padding:10px; background:#10b981; color:#fff; border:none; border-radius:6px; font-family:Orbitron; font-weight:bold; font-size:0.75rem; cursor:pointer;'><i class='fa-solid fa-money-bill-transfer'></i> CAIRKAN KE PPOB SEKARANG</button>` : "";
 
                 let estimasiIdrLive = window.hitungNilaiStakingAman ? window.hitungNilaiStakingAman(x, liveHarga) : (x.jumlah_vrsc_locked * liveHarga);
                 let selisih = estimasiIdrLive - x.modal_idr;
@@ -6698,7 +6957,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                         <div>
                             <span style='font-size:0.65rem; color:#94a3b8;'>Aset Terkunci:</span><br/>
                             <b style='color:#38bdf8; font-family:Orbitron;'>${x.jumlah_vrsc_locked.toFixed(6)} VRSC</b><br/>
-                            <span style='font-size:0.65rem; color:#94a3b8;'>Mulai: <b style='color:#e2e8f0;'>${tglMulai}</b></span>
+                            <span style='font-size:0.65rem; color:#94a3b8;'>Mulai: <b style='color:#e2e8f0;'>${tglMulai}</b> (${tenorKontrak} Hr)</span>
                         </div>
                         <div style='text-align:right;'>
                             <div style='background:rgba(245, 158, 11, 0.2); color:#fbbf24; border:1px solid #fbbf24; font-size:0.65rem; font-family:Orbitron; font-weight:bold; padding:3px 8px; border-radius:4px; display:inline-block; margin-bottom:4px;'><i class="fa-solid fa-stopwatch"></i> ${teksCountdownStaking}</div><br/>
@@ -6716,6 +6975,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                             <span style='font-size:0.65rem; color:${warnaProfit}; font-weight:bold;'>${iconProfit} ${teksProfit}</span>
                         </div>
                     </div>
+					<div style='display:flex; justify-content:space-between; align-items:center;'>
                 </div>`;
             });
             
