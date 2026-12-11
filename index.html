@@ -6975,7 +6975,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                             <span style='font-size:0.65rem; color:${warnaProfit}; font-weight:bold;'>${iconProfit} ${teksProfit}</span>
                         </div>
                     </div>
-					<div style='display:flex; justify-content:space-between; align-items:center;'>
+					${btnCairHtml}
                 </div>`;
             });
             
@@ -7322,6 +7322,218 @@ setInterval(function() {
     }
 }, 1000);
 
+// ==========================================
+// MESIN PANEL DISTRIBUTOR MITRA
+// ==========================================
+let unsubDepositMitra = null;
+
+window.openPanelMitraModal = (tab = "kirim") => {
+    let roleUp = window.myProfileData ? String(window.myProfileData.role || "").toUpperCase() : "";
+    if (roleUp !== "MITRA") return window.showToast("Akses khusus akun Distributor Mitra!");
+    document.getElementById('modalPanelMitra').style.display = 'flex';
+    let elSaldo = document.getElementById('mitraModalSaldoStok');
+    if (elSaldo) elSaldo.innerText = "Rp " + (mySaldoStokMitra || 0).toLocaleString('id-ID');
+    window.switchMitraTab(tab);
+};
+
+window.switchMitraTab = (tab) => {
+    document.getElementById('areaMitraKirim').style.display = tab === 'kirim' ? 'block' : 'none';
+    document.getElementById('areaMitraDeposit').style.display = tab === 'deposit' ? 'block' : 'none';
+    document.getElementById('tabMitraKirim').style.color = tab === 'kirim' ? '#c084fc' : '#94a3b8';
+    document.getElementById('tabMitraKirim').style.borderBottom = tab === 'kirim' ? '2px solid #c084fc' : 'none';
+    document.getElementById('tabMitraDeposit').style.color = tab === 'deposit' ? '#10b981' : '#94a3b8';
+    document.getElementById('tabMitraDeposit').style.borderBottom = tab === 'deposit' ? '2px solid #10b981' : 'none';
+
+    if (tab === 'deposit') {
+        window.muatRekeningPusatMitra();
+        window.loadRiwayatDepositMitra();
+    }
+};
+
+window.loadHargaMitra = async () => {
+    const jenis = document.getElementById('mitraJenisToken').value;
+    const sel = document.getElementById('mitraNominalToken');
+    if (!jenis) { sel.innerHTML = "<option value=''>-- Pilih Jenis Token Dulu --</option>"; return; }
+    sel.innerHTML = "<option value=''>Memuat daftar paket...</option>";
+
+    try {
+        let items = [];
+        if (jenis === 'MINING') {
+            const snap = await getDocs(collection(db, "Config_Mining"));
+            snap.forEach(d => {
+                let p = d.data();
+                items.push({ nominal: Number(p.nominal) || 0, durasi: Number(p.durasi_hari) || 30, label: `Rp ${(Number(p.nominal)||0).toLocaleString('id-ID')} (${formatHashrateCIS(p.speed)} | ${p.durasi_hari || 30} Hr)` });
+            });
+        } else {
+            const snap = await getDocs(query(collection(db, "Config_Marketplace"), where("jenis", "==", "REG")));
+            snap.forEach(d => {
+                let p = d.data();
+                let nom = Number(p.modal) || 10000;
+                items.push({ nominal: nom, durasi: 30, label: `Rp ${nom.toLocaleString('id-ID')} (${p.keterangan || 'Aktivasi Akun'})` });
+            });
+            [10000, 50000, 100000, 500000].forEach(w => {
+                if (!items.some(i => i.nominal === w)) items.push({ nominal: w, durasi: 30, label: `Rp ${w.toLocaleString('id-ID')} (Token Aktivasi REG)` });
+            });
+        }
+        items.sort((a, b) => a.nominal - b.nominal);
+        sel.innerHTML = "<option value=''>-- Pilih Nominal Token --</option>" + items.map(i => `<option value='${i.nominal}|${i.durasi}'>${i.label}</option>`).join('');
+    } catch (e) {
+        sel.innerHTML = "<option value=''>Gagal memuat paket</option>";
+    }
+};
+
+window.eksekusiDistribusiMitra = async () => {
+    if (!myPin) return msg('msgMitraKirim', "Atur 4-Digit PIN di Profil dulu!", "error");
+    const jenis = document.getElementById('mitraJenisToken').value;
+    const nomRaw = document.getElementById('mitraNominalToken').value;
+    const targetUser = document.getElementById('mitraTargetUser').value.trim().toUpperCase();
+    const inputPin = document.getElementById('mitraPinKirim').value;
+    const btn = document.getElementById('btnMitraKirimToken');
+
+    if (!jenis || !nomRaw || !targetUser || !inputPin) return msg('msgMitraKirim', "Lengkapi semua kolom!", "error");
+    if (inputPin !== myPin) return msg('msgMitraKirim', "PIN Transaksi Salah!", "error");
+    if (targetUser === myUsername) return msg('msgMitraKirim', "Tidak bisa mengirim stok ke akun sendiri!", "error");
+
+    const [nomStr, durStr] = nomRaw.split('|');
+    const nominal = Number(nomStr) || 0;
+    const durasi = Number(durStr) || 30;
+    if (nominal <= 0) return msg('msgMitraKirim', "Nominal paket tidak valid!", "error");
+    if ((mySaldoStokMitra || 0) < nominal) return msg('msgMitraKirim', "Saldo Stok Mitra tidak cukup! Silakan deposit ke Pusat.", "error");
+
+    btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES...";
+    try {
+        const targetSnap = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", targetUser)));
+        if (targetSnap.empty) throw "Username member tujuan tidak ditemukan!";
+        const targetData = targetSnap.docs[0].data();
+        if (String(targetData.role || "").toUpperCase() === "MITRA") throw "Tujuan harus akun Member, bukan Mitra lain!";
+        const targetEmail = targetData.email;
+
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let rawTk = ''; for (let j = 0; j < 16; j++) rawTk += chars.charAt(Math.floor(Math.random() * chars.length));
+        const kodeTokenBaru = `${rawTk.slice(0,4)}-${rawTk.slice(4,8)}-${rawTk.slice(8,12)}-${rawTk.slice(12,16)}`;
+
+        // Distribusi stok Mitra -> Member (TIDAK mengubah liquidity_pool agar tidak tercatat ganda)
+        await runTransaction(db, async (tx) => {
+            const mitraRef = doc(db, "Akun_Publik", docId);
+            const mitraTx = await tx.get(mitraRef);
+            if (!mitraTx.exists()) throw "Akun Mitra tidak ditemukan!";
+
+            const stokServer = Number(mitraTx.data().saldo_stok_mitra) || 0;
+            if (stokServer < nominal) throw "Saldo Stok Mitra di server tidak mencukupi!";
+
+            const stokBaru = stokServer - nominal;
+            tx.update(mitraRef, { saldo_stok_mitra: stokBaru });
+
+            tx.set(doc(collection(db, "Database_Token")), {
+                kode_token: kodeTokenBaru,
+                nominal_rupiah: nominal,
+                durasi_hari: durasi,
+                status: "AKTIF",
+                distribusi_ke: jenis,
+                pemilik: targetEmail,
+                pemilik_username: targetUser,
+                pengirim: myUsername,
+                pembuat: "Mitra Distributor",
+                dibuat_pada: serverTimestamp(),
+                dipakai_oleh: null
+            });
+
+            tx.set(doc(collection(db, "Mutasi_Mining")), {
+                email: myEmail, jenis: "OUT",
+                deskripsi: `Distribusi Mitra: ${jenis} ke ${targetUser}`,
+                nominal: nominal, timestamp_local: Date.now()
+            });
+            tx.set(doc(collection(db, "Mutasi_Mining")), {
+                email: targetEmail, jenis: "IN",
+                deskripsi: `Terima Token ${jenis} dari Mitra ${myUsername}`,
+                nominal: nominal, timestamp_local: Date.now()
+            });
+            tx.set(doc(collection(db, "Notifikasi_Personal")), {
+                email: targetEmail,
+                pesan: `🎁 TOKEN MASUK: Mitra ${myUsername} telah mengirimkan Token ${jenis} senilai Rp ${nominal.toLocaleString('id-ID')} ke stok Anda.`,
+                timestamp_local: Date.now()
+            });
+
+            mySaldoStokMitra = stokBaru;
+        });
+
+        updateUI();
+        msg('msgMitraKirim', `Sukses! Token ${jenis} Rp ${nominal.toLocaleString('id-ID')} terkirim ke ${targetUser}.`, "ok");
+        document.getElementById('mitraTargetUser').value = "";
+        document.getElementById('mitraPinKirim').value = "";
+    } catch (e) {
+        msg('msgMitraKirim', typeof e === "string" ? e : "Gagal mengirim token.", "error");
+    }
+    btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-paper-plane'></i> KIRIM TOKEN KE MEMBER";
+};
+
+window.muatRekeningPusatMitra = async () => {
+    const box = document.getElementById('mitraInfoRekPusat');
+    if (!box) return;
+    try {
+        const rekSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "REKENING_MASTER")));
+        if (!rekSnap.empty) {
+            let r = rekSnap.docs[0].data();
+            box.innerHTML = `<b style='color:#fff;'>${r.nama_bank}</b><br/><div style='display:flex; justify-content:center; align-items:center; gap:10px; margin:5px 0;'><span style='font-family:Orbitron; font-size:1.1rem; color:#f1c40f; font-weight:bold;'>${r.no_rek}</span><button onclick='window.salinTeksP2P("${r.no_rek}")' style='background:#f1c40f; color:#0b0f19; border:none; padding:4px 10px; border-radius:6px; cursor:pointer; font-size:0.7rem; font-weight:bold;'>COPY</button></div><span style='color:#94a3b8; font-size:0.75rem;'>a/n ${r.atas_nama}</span>`;
+        } else {
+            box.innerHTML = "Rekening Pusat belum diatur oleh Admin.";
+        }
+    } catch (e) { box.innerHTML = "Gagal memuat rekening pusat."; }
+};
+
+window.kirimDepositMitra = async () => {
+    const nominal = parseInt(document.getElementById('inpMitraDepositNom').value) || 0;
+    const fileInput = document.getElementById('inpMitraFileBukti');
+    const file = fileInput && fileInput.files.length > 0 ? fileInput.files[0] : null;
+    if (nominal < 50000) return window.showToast("Minimal deposit stok Mitra Rp 50.000!");
+    if (!file) return window.showToast("Wajib upload bukti transfer!");
+    if (!confirm(`Ajukan deposit stok Mitra sebesar Rp ${nominal.toLocaleString('id-ID')} ke Admin Pusat?`)) return;
+
+    const btn = document.getElementById('btnMitraKirimDeposit');
+    btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGIRIM...";
+    try {
+        const buktiBase64 = await window.kompresGambarKeBase64(file, 650, 0.6);
+        await addDoc(collection(db, "Laporan_Setoran"), {
+            username: myUsername,
+            email: myEmail,
+            tipe: "DEPOSIT_MITRA",
+            nominal: nominal,
+            bukti_tf: buktiBase64,
+            status: "PENDING",
+            waktu_lapor: serverTimestamp()
+        });
+        window.showToast("✅ Deposit stok diajukan! Menunggu verifikasi Admin.");
+        document.getElementById('inpMitraDepositNom').value = "";
+        fileInput.value = "";
+    } catch (e) {
+        window.showToast("Gagal mengirim pengajuan deposit.");
+    }
+    btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-check-double'></i> AJUKAN DEPOSIT STOK";
+};
+
+window.loadRiwayatDepositMitra = () => {
+    const box = document.getElementById('listRiwayatDepositMitra');
+    if (!box || !myEmail) return;
+    if (unsubDepositMitra) unsubDepositMitra();
+    unsubDepositMitra = onSnapshot(query(collection(db, "Laporan_Setoran"), where("email", "==", myEmail)), (snap) => {
+        let arr = [];
+        snap.forEach(d => arr.push(d.data()));
+        arr.sort((a, b) => (b.waktu_lapor?.seconds || 0) - (a.waktu_lapor?.seconds || 0));
+        if (arr.length === 0) {
+            box.innerHTML = "<div style='text-align:center; color:#94a3b8;'>Belum ada riwayat deposit.</div>";
+            return;
+        }
+        box.innerHTML = arr.slice(0, 15).map(x => {
+            let tgl = x.waktu_lapor ? new Date(x.waktu_lapor.seconds * 1000).toLocaleString('id-ID') : '-';
+            let cl = x.status === "DISETUJUI" ? "#4ade80" : (x.status === "DITOLAK" ? "#ef4444" : "#facc15");
+            return `<div style='display:flex; justify-content:space-between; border-bottom:1px dashed #334155; padding:6px 0;'>
+                <div><b style='color:#fff;'>Rp ${(x.nominal||0).toLocaleString('id-ID')}</b><br/><span style='color:#94a3b8; font-size:0.65rem;'>${tgl}</span></div>
+                <div style='color:${cl}; font-weight:bold; align-self:center;'>${x.status}</div>
+            </div>`;
+        }).join('');
+    });
+};
+		  
 window.openAkuntansiTeamModal = () => {
             document.getElementById('modalAkuntansiTeam').style.display = 'flex';
             window.kalkulasiAkuntansiTim();
