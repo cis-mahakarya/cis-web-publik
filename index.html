@@ -6310,10 +6310,22 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             let isFallbackData = false;
 
             if (!window.cacheChartStaking) window.cacheChartStaking = {};
+            const lsKey = "cisChartStaking_" + hari;
             let cacheItem = window.cacheChartStaking[hari];
+            if (!cacheItem) {
+                try {
+                    const saved = localStorage.getItem(lsKey);
+                    if (saved) {
+                        cacheItem = JSON.parse(saved);
+                        window.cacheChartStaking[hari] = cacheItem;
+                    }
+                } catch (e) {}
+            }
 
-            // Gunakan cache selama 2 menit agar klik tombol S/R dan MA tidak memicu spam API CoinGecko
-            if (cacheItem && (Date.now() - cacheItem.ts < 120000) && cacheItem.rawCloses.length > 2) {
+            let isStaleCache = false;
+            const cacheTtlMs = 900000; // 15 menit (hemat kuota API CoinGecko)
+
+            if (cacheItem && (Date.now() - cacheItem.ts < cacheTtlMs) && Array.isArray(cacheItem.rawCloses) && cacheItem.rawCloses.length > 2) {
                 rawCloses = [...cacheItem.rawCloses];
                 rawCloses[rawCloses.length - 1] = basePrice;
             } else {
@@ -6321,6 +6333,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     let simbolDan = String.fromCharCode(38);
                     let url = `https://api.coingecko.com/api/v3/coins/verus-coin/market_chart?vs_currency=idr${simbolDan}days=${hari}`;
                     const res = await fetch(url);
+                    if (!res.ok) throw new Error("HTTP " + res.status);
                     const data = await res.json();
                     if (data && data.prices && data.prices.length > 2) {
                         let step = Math.max(1, Math.floor(data.prices.length / 24));
@@ -6328,9 +6341,18 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                             rawCloses.push(Number(data.prices[i][1]));
                         }
                         rawCloses[rawCloses.length - 1] = basePrice;
-                        window.cacheChartStaking[hari] = { ts: Date.now(), rawCloses: [...rawCloses] };
+                        const newCache = { ts: Date.now(), rawCloses: [...rawCloses] };
+                        window.cacheChartStaking[hari] = newCache;
+                        try { localStorage.setItem(lsKey, JSON.stringify(newCache)); } catch (e) {}
                     }
                 } catch (e) {}
+
+                // Jika API kena limit (429) tapi punya data riil lama di cache, pakai cache riil terakhir
+                if (rawCloses.length < 3 && cacheItem && Array.isArray(cacheItem.rawCloses) && cacheItem.rawCloses.length > 2) {
+                    rawCloses = [...cacheItem.rawCloses];
+                    rawCloses[rawCloses.length - 1] = basePrice;
+                    isStaleCache = true;
+                }
             }
 
             // Fallback jika API sedang limit — tandai secara jujur agar tidak memberi sinyal palsu
@@ -6368,7 +6390,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             let diffPct = firstP > 0 ? (((lastP - firstP) / firstP) * 100).toFixed(2) : "0.00";
             let elPct = document.getElementById('chartPerubahanPersen');
             if (elPct) {
-                elPct.innerText = isFallbackData ? "(Offline)" : (diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`);
+                const pctStr = diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`;
+                elPct.innerText = isFallbackData ? "(Limit API)" : (isStaleCache ? `${pctStr} (Cache)` : pctStr);
                 elPct.style.color = isFallbackData ? "#f59e0b" : (diffPct >= 0 ? "#4ade80" : "#f87171");
             }
 
@@ -6379,7 +6402,9 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     badge.style.background = "rgba(245, 158, 11, 0.15)";
                     badge.style.borderColor = "#f59e0b";
                     badge.style.color = "#fbbf24";
-                    badge.innerHTML = "⚠️ DATA GRAFIK OFFLINE (SIMULASI) — MENUNGGU KURS LIVE";
+                    badge.innerHTML = window.isLivePriceReady
+                        ? "⚠️ GRAFIK HISTORIS SIBUK (LIMIT API) — KURS TRANSAKSI TETAP LIVE"
+                        : "⚠️ DATA GRAFIK OFFLINE (SIMULASI) — MENUNGGU KURS LIVE";
                 } else if (posisiHarga <= 0.45) {
                     badge.style.background = "rgba(34, 197, 94, 0.18)";
                     badge.style.borderColor = "#22c55e";
