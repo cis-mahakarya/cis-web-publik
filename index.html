@@ -1954,8 +1954,8 @@
         if(id === 'screen-home') { window.closeScreen(); return; } 
         
         // PENGAMAN MENU INACTIVE
-        let isWaktuHabis = (window.REQ_PERPANJANG && typeof expTime !== 'undefined' && expTime < Date.now());
-        let isInactive = window.STATUS_AKUN_USER === "INACTIVE" || isWaktuHabis;
+        let isMitraCheck = window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA";
+        let isWaktuHabis = (!isMitraCheck && window.REQ_PERPANJANG && typeof expTime !== 'undefined' && expTime < Date.now());
         
         if (isInactive && window.STATUS_AKUN_USER !== "BLOKIR") {
             // Jika Inactive, HANYA boleh buka Home, Topup, dan Profile
@@ -2619,7 +2619,8 @@
         }
 
         // ALARM 2: KEMATIAN AKUN (MASA AKTIF REG)
-        if (window.REQ_PERPANJANG && expTime > 0 && now > expTime && window.STATUS_AKUN_USER === "AKTIF") {
+        let isMitraNow = window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA";
+        if (!isMitraNow && window.REQ_PERPANJANG && expTime > 0 && now > expTime && window.STATUS_AKUN_USER === "AKTIF") {
             if (isMining) document.getElementById('btnStop').click();
             window.STATUS_AKUN_USER = "INACTIVE"; 
             
@@ -5718,7 +5719,7 @@
                   // 2. Logika Masa Tenggang & Hukuman Kiamat Aset
                   // Jika saklar Master OFF (!window.CONFIG_DEVICE_LOCK), maka paksa nilai terkunci jadi false
 let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE_LOCK && data.device_id && data.device_id !== myDeviceID);
-                  let isWaktuHabisDanTerkunci = (window.REQ_PERPANJANG && expTime < Date.now());
+                  let isWaktuHabisDanTerkunci = (!isMitraRole && window.REQ_PERPANJANG && expTime < Date.now());
                   let isPelanggaran = (data.status_akun === "BLOKIR");
                   
                   let hariTenggang = window.HARI_TENGGANG_PUSAT || 3; 
@@ -6089,6 +6090,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                     elKuota.innerHTML = "<i class='fa-solid fa-circle-check'></i> TERSEDIA";
                     elKuota.style.color = "#4ade80";
                 }
+            }
 
             let kontrakAktif = (window.dataStakingLokal || []).filter(k => k.status === "LOCKED");
             if (kontrakAktif.length > 0) {
