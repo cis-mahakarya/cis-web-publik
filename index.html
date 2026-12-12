@@ -1951,11 +1951,12 @@
     };
 
 	window.openScreen = (id) => {
-        if(id === 'screen-home') { window.closeScreen(); return; } 
-        
+        if(id === 'screen-home') { window.closeScreen(); return; }
+
         // PENGAMAN MENU INACTIVE
         let isMitraCheck = window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA";
         let isWaktuHabis = (!isMitraCheck && window.REQ_PERPANJANG && typeof expTime !== 'undefined' && expTime < Date.now());
+        let isInactive = (!isMitraCheck && window.STATUS_AKUN_USER === "INACTIVE") || isWaktuHabis;
         
         if (isInactive && window.STATUS_AKUN_USER !== "BLOKIR") {
             // Jika Inactive, HANYA boleh buka Home, Topup, dan Profile
@@ -1993,9 +1994,10 @@
         document.getElementById('screen-home').style.display = 'block'; 
     };
     
-    window.openWalletModal = (id) => { 
-        let isWaktuHabis = (window.REQ_PERPANJANG && typeof expTime !== 'undefined' && expTime < Date.now());
-        let isInactive = window.STATUS_AKUN_USER === "INACTIVE" || isWaktuHabis;
+    window.openWalletModal = (id) => {
+        let isMitraCheck = window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA";
+        let isWaktuHabis = (!isMitraCheck && window.REQ_PERPANJANG && typeof expTime !== 'undefined' && expTime < Date.now());
+        let isInactive = (!isMitraCheck && window.STATUS_AKUN_USER === "INACTIVE") || isWaktuHabis;
 
         if (isInactive && window.STATUS_AKUN_USER !== "BLOKIR") {
             if (id !== 'modalTopup' && id !== 'modalLegal' && id !== 'chatModal' && id !== 'modalProfile' && id !== 'modalP2P' && id !== 'modalBeliP2P' && id !== 'modalUploadTF') {
