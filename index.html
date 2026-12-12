@@ -572,10 +572,10 @@
                 <label class='input-label'>Security Password</label>
                 <div style="position:relative;">
                     <i class='fa-solid fa-lock left-icon'></i>
-                    <input class='input-dark' id='regPass' placeholder='Contoh: Sultan@123' type='password'/>
+                    <input class='input-dark' id='regPass' placeholder='Buat Password Anda' type='password'/>
                     <i class='fa-solid fa-eye right-icon' onclick='window.togglePass("regPass", this)'></i>
                 </div>
-                <div style='font-size:0.65rem; color:#94a3b8; margin-top:4px;'>*Diawali huruf besar, ada angka &amp; simbol, min. 8 karakter (Cth: <b style='color:#f1c40f;'>Sultan@123</b>)</div>
+                <div style='font-size:0.65rem; color:#94a3b8; margin-top:4px;'>*Bebas menggunakan huruf atau angka yang mudah Anda ingat.</div>
             </div>
             <div class='input-group'>
                 <label class='input-label'>PIN Transaksi (4 Digit)</label>
@@ -7079,8 +7079,7 @@ let ref = document.getElementById('regReferral').value.toUpperCase().replace(/\s
 
 if(!u || !wa || !email || !pass || !pin) { msg('msgReg', "Lengkapi semua form pendaftaran!", "error"); return; }
 if(pin.length !== 4) { msg('msgReg', "PIN Transaksi wajib 4 digit angka!", "error"); return; }
-const passwordRegex = /^[A-Z](?=.*\d)(?=.*[!@#$%^&*()_+={}\[\]:;"'<>,.?/\\|`~]).{7,}$/;
-if(!passwordRegex.test(pass)) { msg('msgReg', "Password harus diawali huruf besar, ada angka, simbol unik, & min 8 karakter!", "error"); return; }
+
           if(!email.toLowerCase().endsWith('@gmail.com') && !email.toLowerCase().endsWith('@googlemail.com')) { msg('msgReg', "GAGAL: Wajib menggunakan email Google (@gmail.com) yang valid!", "error"); return; }
           if(wa.startsWith("0")) wa = "62" + wa.substring(1); if(wa.startsWith("+62")) wa = "62" + wa.substring(3);
           if(!/^(62)\d{8,13}$/.test(wa)) { msg('msgReg', "GAGAL: Nomor WhatsApp tidak valid! (Harus 10-14 digit)", "error"); return; }
