@@ -993,8 +993,7 @@
     <button class='btn-cyan' onclick='window.simpanProfilP2P()' id='btnUpdateProfP2P' style='background:#22c55e; color:#fff; padding:12px; width:100%;'>SIMPAN REKENING</button>
     <div class='sys-msg' id='msgProfP2P' style='margin-top:10px;'></div>
 </div>
-            </div>
-
+           
             <div id='areaProfSecurity' style='display:none;'>
                 <label class='prof-label' data-i18n='lblNewPass'>Ubah Password Login (Opsional)</label>
                 <div class='input-group'><i class='fa-solid fa-key left-icon'></i><input class='input-dark' id='profNewPass' placeholder='Ketik password baru (jika ingin diubah)' type='password'/><i class='fa-solid fa-eye right-icon' onclick='window.togglePass("profNewPass", this)'></i></div>
@@ -2192,7 +2191,7 @@
             inp.style.color = '#fff';
             inp.style.borderColor = '#00f2fe';
             inp.focus();
-            document.getElementById('boxSimpanP2P').style.display = 'block';
+            let box = document.getElementById('boxSimpanP2P'); if(box) box.style.display = 'block';
             window.showToast("Edit diizinkan! Silakan ketik password konfirmasi di bawah untuk menyimpan.");
         }
     };
@@ -2220,7 +2219,7 @@
         if(sel && inp) {
             sel.removeAttribute('disabled'); sel.style.color = '#fff'; sel.style.borderColor = '#00f2fe'; sel.style.cursor = 'pointer';
             inp.removeAttribute('readonly'); inp.style.color = '#fff'; inp.style.borderColor = '#00f2fe';
-            inp.focus(); document.getElementById('boxSimpanP2P').style.display = 'block';
+            inp.focus(); let box = document.getElementById('boxSimpanP2P'); if(box) box.style.display = 'block';
             window.showToast("Silakan pilih E-Wallet & isi Nomor HP, lalu konfirmasi password.");
         }
     };
@@ -2283,7 +2282,21 @@
 
     window.switchNetTab = (tab) => { document.getElementById('netAreaDownline').style.display = tab === 'downline' ? 'block' : 'none'; document.getElementById('netAreaBonus').style.display = tab === 'bonus' ? 'block' : 'none'; document.getElementById('tabNetDownline').style.borderBottom = tab === 'downline' ? '2px solid #00f2fe' : 'none'; document.getElementById('tabNetBonus').style.borderBottom = tab === 'bonus' ? '2px solid #00f2fe' : 'none'; document.getElementById('tabNetDownline').style.color = tab === 'downline' ? '#00f2fe' : '#94a3b8'; document.getElementById('tabNetBonus').style.color = tab === 'bonus' ? '#00f2fe' : '#94a3b8'; };
     window.togglePass = (id, icon) => { const inp = document.getElementById(id); inp.type = inp.type === 'password' ? 'text' : 'password'; icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash'); };
-    window.toggleAuthForm = (f) => { document.getElementById('formLogin').style.display = f==='log' ? 'block' : 'none'; document.getElementById('formReg').style.display = f==='reg' ? 'block' : 'none'; document.getElementById('formForgot').style.display = f==='forgot' ? 'block' : 'none'; };
+    window.togglePin = (id, kodeAsli, icon) => {
+        const el = document.getElementById('pin_' + id);
+        if (!el) return;
+        const sedangTerbuka = el.getAttribute('data-open') === '1';
+        if (sedangTerbuka) {
+            el.innerText = '••••-••••-••••-••••';
+            el.setAttribute('data-open', '0');
+            if (icon) { icon.classList.remove('fa-eye-slash'); icon.classList.add('fa-eye'); }
+        } else {
+            el.innerText = kodeAsli;
+            el.setAttribute('data-open', '1');
+            if (icon) { icon.classList.remove('fa-eye'); icon.classList.add('fa-eye-slash'); }
+        }
+    };
+	window.toggleAuthForm = (f) => { document.getElementById('formLogin').style.display = f==='log' ? 'block' : 'none'; document.getElementById('formReg').style.display = f==='reg' ? 'block' : 'none'; document.getElementById('formForgot').style.display = f==='forgot' ? 'block' : 'none'; };
     window.toggleSidebar = () => { const sb = document.getElementById('sidebarMenu'); const ov = document.getElementById('sidebarOverlay'); if(sb.classList.contains('open')) { sb.classList.remove('open'); ov.style.opacity=0; setTimeout(()=>ov.style.display='none',300); } else { sb.classList.add('open'); ov.style.display='block'; setTimeout(()=>ov.style.opacity=1,10); } };
     window.openChatModal = () => { document.getElementById('chatModal').style.display = 'flex'; };
     window.closeChatModal = () => { document.getElementById('chatModal').style.display = 'none'; };
