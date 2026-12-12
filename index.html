@@ -2100,29 +2100,18 @@
                 currentSaldoRupiah = snapUser.docs[0].data().saldo_rupiah || 0; // Tarik sisa saldo Rupiah
             }
 
-            // --- KONVERSI HARGA REALTIME (IDR & USDT) TERBARU ---
-            let hargaIdr = 0;
-            let hargaUsdt = 0;
-            
-            try {
-                const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=verus-coin&vs_currencies=idr,usd');
-                const data = await res.json();
-                hargaIdr = data['verus-coin'].idr;
-                hargaUsdt = data['verus-coin'].usd;
-            } catch (err) {
-                console.error("Gagal menarik harga live", err);
-                hargaIdr = 11000; 
-                hargaUsdt = 0.70;
+            // --- KONVERSI HARGA REALTIME (GUNAKAN CACHE KURS GLOBAL ANTI LIMIT 429) ---
+            if (!window.isLivePriceReady && typeof window.fetchPrice === "function") {
+                await window.fetchPrice();
             }
+            let hargaIdr = Number(vrscPriceRp) || 2500;
+            let kursUsdtIdr = Number(window.usdtPriceRp) || 15500;
 
             // RUMUS AKUNTANSI YANG BENAR
             // Total Aset = (Nilai Koin saat ini) + Sisa Saldo Rupiah di web + Uang yang sudah sukses cair ke rekening
             let nilaiKoin = currentSaldoVrsc * hargaIdr;
             let estimasiIdr = nilaiKoin + currentSaldoRupiah + totalCair;
-            
-            // Konversi ke USDT menggunakan rasio kurs (misal Rp 15.700 / USD)
-            let rasioKursUsd = hargaIdr / hargaUsdt; 
-            let estimasiUsdt = estimasiIdr / rasioKursUsd;
+            let estimasiUsdt = estimasiIdr / kursUsdtIdr;
 
             // Update Angka di Layar
             document.getElementById('raporModal').innerText = "Rp " + totalModal.toLocaleString('id-ID');
@@ -2422,35 +2411,65 @@
 
     window.isLivePriceReady = false;
     window.fetchPrice = async () => {
+        const lsPriceKey = "cisLivePriceCache_v1";
+        let cachedPrice = null;
+        try {
+            const raw = localStorage.getItem(lsPriceKey);
+            if (raw) cachedPrice = JSON.parse(raw);
+        } catch (e) {}
+
+        // Jika cache masih segar (< 3 menit), langsung pakai tanpa menembak CoinGecko
+        if (cachedPrice && cachedPrice.vrsc > 0 && (Date.now() - cachedPrice.ts < 180000)) {
+            vrscPriceRp = cachedPrice.vrsc;
+            if (cachedPrice.usdt > 0) window.usdtPriceRp = cachedPrice.usdt;
+            window.isLivePriceReady = true;
+            const elP = document.getElementById('displayLivePrice');
+            if (elP) elP.innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#2ecc71; font-size:0.6rem;'>(Live)</span>";
+            if (docId) { updateUI(); adjustDifficulty(); }
+            return;
+        }
+
         try {
             let simbolDan = String.fromCharCode(38);
             const liveUrl = 'https://api.coingecko.com/api/v3/simple/price?ids=verus-coin,tether' + simbolDan + 'vs_currencies=idr';
-            const response = await fetch(liveUrl); 
+            const response = await fetch(liveUrl);
+            if (!response.ok) throw new Error("HTTP " + response.status);
             const data = await response.json();
-            
-            if (data && data['verus-coin'] && data['verus-coin'].idr) { 
-                vrscPriceRp = data['verus-coin'].idr; 
+
+            if (data && data['verus-coin'] && data['verus-coin'].idr) {
+                vrscPriceRp = data['verus-coin'].idr;
+                if (data['tether'] && data['tether'].idr) window.usdtPriceRp = data['tether'].idr;
                 window.isLivePriceReady = true;
-                document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#2ecc71; font-size:0.6rem;'>(Live)</span>"; 
+                try {
+                    localStorage.setItem(lsPriceKey, JSON.stringify({
+                        vrsc: vrscPriceRp,
+                        usdt: window.usdtPriceRp,
+                        ts: Date.now()
+                    }));
+                } catch (e) {}
+                document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#2ecc71; font-size:0.6rem;'>(Live)</span>";
             } else {
                 throw new Error("Data kurs kosong");
             }
-            if (data && data['tether'] && data['tether'].idr) {
-                window.usdtPriceRp = data['tether'].idr;
+        } catch (e) {
+            if (cachedPrice && cachedPrice.vrsc > 0) {
+                vrscPriceRp = cachedPrice.vrsc;
+                if (cachedPrice.usdt > 0) window.usdtPriceRp = cachedPrice.usdt;
+                window.isLivePriceReady = true;
+                document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#38bdf8; font-size:0.6rem;'>(Cache)</span>";
+            } else {
+                window.isLivePriceReady = false;
+                vrscPriceRp = 2500;
+                try {
+                    const snap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS")));
+                    if (!snap.empty && snap.docs[0].data().harga_vrsc_pusat) {
+                        vrscPriceRp = snap.docs[0].data().harga_vrsc_pusat;
+                    }
+                } catch (err) {}
+                document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#f39c12; font-size:0.6rem;'>(Backup)</span>";
             }
-        } catch(e) {
-            window.isLivePriceReady = false;
-            vrscPriceRp = 2500;
-            try { 
-                const snap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS"))); 
-                if(!snap.empty && snap.docs[0].data().harga_vrsc_pusat) { 
-                    vrscPriceRp = snap.docs[0].data().harga_vrsc_pusat; 
-                } 
-            } catch(err) {}
-            
-            document.getElementById('displayLivePrice').innerHTML = "Rp " + vrscPriceRp.toLocaleString('id-ID') + " <span style='color:#f39c12; font-size:0.6rem;'>(Backup)</span>";
         }
-        if(docId) { updateUI(); adjustDifficulty(); }
+        if (docId) { updateUI(); adjustDifficulty(); }
     };
     setInterval(window.fetchPrice, 180000);
     
