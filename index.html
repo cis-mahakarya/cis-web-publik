@@ -1841,6 +1841,18 @@
     let currentAdminRole = ""; let currentAdminAkses = []; let allUsersData = [];
 
     function formatKripto(angka) { return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 10 }).format(angka); }
+	function formatVrscMulti(vrscVal, kursIdr = 0, kursUsdtRp = 0) {
+        let v = Number(vrscVal) || 0;
+        let hIdr = Number(kursIdr) > 0 ? Number(kursIdr) : (Number(vrscPriceRp) || 2500);
+        let hUsdtRp = Number(kursUsdtRp) > 0 ? Number(kursUsdtRp) : (Number(window.usdtPriceRp) || 15500);
+        let rpRaw = v * hIdr;
+        let usdtRaw = hUsdtRp > 0 ? (rpRaw / hUsdtRp) : 0;
+        let rpText = rpRaw > 0 && rpRaw < 10
+            ? ("Rp " + rpRaw.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+            : ("Rp " + Math.round(rpRaw).toLocaleString('id-ID'));
+        let usdtText = "$" + usdtRaw.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: usdtRaw > 0 && usdtRaw < 0.01 ? 6 : 2 }) + " USDT";
+        return { vrsc: formatKripto(v) + " VRSC", rpText, usdtText };
+    }
     function formatHashrateCIS(speedVs) {
         let hps = Number(speedVs || 0) * 1e12;
         if (hps >= 1e15) return (hps / 1e15).toFixed(2) + " PH/s";
@@ -2554,7 +2566,11 @@
         let iCetak = document.getElementById('infoSaldoCetak'); if(iCetak) iCetak.innerText = "Rp " + (mySaldoRupiah||0).toLocaleString('id-ID');
         let iBeli = document.getElementById('infoSaldoBeliDaya'); if(iBeli) iBeli.innerText = "Rp " + (mySaldoRupiah||0).toLocaleString('id-ID');
         // SINKRONISASI LAYAR BRANKAS MASTER TIM
-        let elVrscM = document.getElementById('infoVrscMaster'); if(elVrscM) elVrscM.innerText = formatKripto(typeof myVrscMaster !== 'undefined' ? myVrscMaster : 0);
+        let elVrscM = document.getElementById('infoVrscMaster');
+        if(elVrscM) {
+            let mm = formatVrscMulti(typeof myVrscMaster !== 'undefined' ? myVrscMaster : 0);
+            elVrscM.innerHTML = `${formatKripto(typeof myVrscMaster !== 'undefined' ? myVrscMaster : 0)}<div style='font-size:0.65rem; color:#4ade80; font-family:sans-serif;'>≈ ${mm.rpText} • ${mm.usdtText}</div>`;
+        }
         let elIdrM = document.getElementById('infoIdrMaster'); if(elIdrM) elIdrM.innerText = "Rp " + (typeof myRupiahMaster !== 'undefined' ? myRupiahMaster : 0).toLocaleString('id-ID');
 		// --- SINKRON SALDO PPOB (MURNI IDR HASIL STAKING) ---
         let elStokMitraDash = document.getElementById('dashSaldoStokMitra');
@@ -2820,10 +2836,9 @@
                 }
                 
                 let totalRewardVrsc = parseFloat(REWARD_CLAIM_PERMAINAN) || 50; 
-                let pesanToast = "CLAIM SUCCESS: +" + formatKripto(totalRewardVrsc) + " VRSC.";
-                if (isJamBonus) { 
-                    totalRewardVrsc += valBonus; 
-                    pesanToast = "CLAIM SUCCESS: +" + formatKripto(totalRewardVrsc) + " VRSC. (Happy Hour Bonus!)"; 
+                if (isJamBonus) totalRewardVrsc += valBonus;
+                let mClaim = formatVrscMulti(totalRewardVrsc);
+                let pesanToast = `CLAIM SUCCESS: +${mClaim.vrsc} (≈ ${mClaim.rpText} | ${mClaim.usdtText})${isJamBonus ? " (Happy Hour Bonus!)" : ""}`; 
                 }
 
                 // =========================================================
@@ -2917,7 +2932,10 @@
                     email: myEmail, 
                     jenis: "IN", 
                     deskripsi: teksMutasiFinal, 
-                    nominal: totalRewardVrsc, 
+                    nominal: totalRewardVrsc,
+					satuan: "VRSC",
+                    kurs_vrsc_idr: vrscPriceRp,
+                    kurs_usdt_idr: window.usdtPriceRp || 15500,
                     timestamp_local: Date.now() 
                 });
                 
@@ -2938,7 +2956,10 @@
                             email: refData.email, 
                             jenis: "IN", 
                             deskripsi: `Sponsor Bonus from (${myUsername})`, 
-                            nominal: bonusVrscClaim, 
+                            nominal: bonusVrscClaim,
+							satuan: "VRSC",
+                            kurs_vrsc_idr: vrscPriceRp,
+                            kurs_usdt_idr: window.usdtPriceRp || 15500,
                             timestamp_local: Date.now() 
                         });
                     }
@@ -3034,9 +3055,9 @@
                 let m = d.data();
                 if(m.deskripsi.toLowerCase().includes("sponsor")) {
                     let tgl = new Date(m.timestamp_local).toLocaleDateString('en-US');
-                    let formatUang = m.nominal > 0 ? `${formatKripto(m.nominal)}` : `0`;
+                    let mv = formatVrscMulti(m.nominal || 0, m.kurs_vrsc_idr, m.kurs_usdt_idr);
                     let dariMatch = m.deskripsi.match(/\(([^)]+)\)/); let dari = dariMatch ? dariMatch[1] : "-";
-                    htmlBonus += `<tr><td style='padding:8px;'>${tgl}</td><td style='padding:8px; color:#f1c40f; font-weight:bold;'>${dari}</td><td style='padding:8px; color:#22c55e;'>+${formatUang}</td></tr>`;
+                    htmlBonus += `<tr><td style='padding:8px;'>${tgl}</td><td style='padding:8px; color:#f1c40f; font-weight:bold;'>${dari}</td><td style='padding:8px; color:#22c55e; font-weight:bold;'>+${mv.vrsc}<div style='font-size:0.65rem; color:#94a3b8; font-weight:normal;'>≈ ${mv.rpText} • ${mv.usdtText}</div></td></tr>`;
                 }
             });
             if(htmlBonus === '') htmlBonus = "<tr><td colspan='3' style='text-align:center; padding:15px;'>No bonuses received yet.</td></tr>";
@@ -3283,15 +3304,16 @@
                     let cl = x.jenis==="IN"?"#22c55e":(x.jenis==="OUT"?"#ef4444":"#94a3b8"); 
                     let sign = x.jenis==="IN"?"+":(x.jenis==="OUT"?"-":"");
                     let formatUang = ""; 
-                    let isCrypto = x.deskripsi.toLowerCase().includes("claim") || x.deskripsi.toLowerCase().includes("sponsor") || x.deskripsi.toLowerCase().includes("upgrade") || x.deskripsi.toLowerCase().includes("yield") || x.deskripsi.toLowerCase().includes("coin") || x.deskripsi.toLowerCase().includes("klaim") || x.deskripsi.toLowerCase().includes("koin") || x.deskripsi.toLowerCase().includes("event");
+                    let deskLow = String(x.deskripsi || "").toLowerCase();
+                    let isCrypto = x.satuan === "VRSC" || (!deskLow.includes("to idr") && (deskLow.includes("claim") || deskLow.includes("sponsor") || deskLow.includes("upgrade") || deskLow.includes("yield") || deskLow.includes("coin") || deskLow.includes("klaim") || deskLow.includes("koin") || deskLow.includes("event") || deskLow.includes("likuiditas pusat")));
                     if(isCrypto) { 
-                        let nomCrypto = x.nominal || 0; 
-                        formatUang = nomCrypto > 0 ? `${formatKripto(nomCrypto)} VRSC` : `0 VRSC`; 
+                        let m = formatVrscMulti(x.nominal || 0, x.kurs_vrsc_idr, x.kurs_usdt_idr);
+                        formatUang = `${m.vrsc}<div style='font-size:0.65rem; color:#94a3b8; font-weight:normal; margin-top:2px;'>≈ ${m.rpText} • ${m.usdtText}</div>`;
                     } else { 
                         formatUang = `Rp ${(x.nominal || 0).toLocaleString('id-ID')}`; 
                     }
-                    let delBtn = `<i class="fa-solid fa-xmark" style="color:#475569; margin-left:15px; cursor:pointer; padding:5px;" onclick="window.deleteMutasi('${mId}')" title="Hapus catatan"></i>`;
-                    html += `<div class='mutasi-item'><div><b style='color:#fff;'>${x.deskripsi}</b><br/><span style='font-size:0.7rem; color:#64748b;'>${new Date(x.timestamp_local || Date.now()).toLocaleString('id-ID')} WIB</span></div><div style='display:flex; align-items:center;'><span style='color:${cl}; font-weight:bold;'>${sign}${formatUang}</span>${delBtn}</div></div>`;
+                    let delBtn = `<i class="fa-solid fa-xmark" style="color:#475569; margin-left:12px; cursor:pointer; padding:5px;" onclick="window.deleteMutasi('${mId}')" title="Hapus catatan"></i>`;
+                    html += `<div class='mutasi-item'><div><b style='color:#fff;'>${x.deskripsi}</b><br/><span style='font-size:0.7rem; color:#64748b;'>${new Date(x.timestamp_local || Date.now()).toLocaleString('id-ID')} WIB</span></div><div style='display:flex; align-items:center;'><div style='text-align:right; color:${cl}; font-weight:bold;'>${sign}${formatUang}</div>${delBtn}</div></div>`;
                 });
             } 
             const boxHist = document.getElementById('mutasiListFull');
@@ -3847,7 +3869,7 @@
                     let refData = snapRef.docs[0].data(); 
                     let bonusVrscTopUp = (hargaPaket * (window.PERSENTASE_BONUS_TOPUP / 100)) / vrscPriceRp;
                     await updateDoc(doc(db, "Akun_Publik", snapRef.docs[0].id), { saldo_vrsc: (refData.saldo_vrsc || 0) + bonusVrscTopUp, total_bonus_sponsor_vrsc: (refData.total_bonus_sponsor_vrsc || 0) + bonusVrscTopUp });
-                    await addDoc(collection(db, "Mutasi_Mining"), { email: refData.email, jenis: "IN", deskripsi: `Sponsor Bonus from (${myUsername})`, nominal: bonusVrscTopUp, timestamp_local: Date.now() });
+                    await addDoc(collection(db, "Mutasi_Mining"), { email: refData.email, jenis: "IN", deskripsi: `Sponsor Bonus from (${myUsername})`, nominal: bonusVrscTopUp, satuan: "VRSC", kurs_vrsc_idr: vrscPriceRp, kurs_usdt_idr: window.usdtPriceRp || 15500, timestamp_local: Date.now() });
                     await addDoc(collection(db, "Notifikasi_Personal"), { email: refData.email, pesan: `DOWNLINE INFO! Your downline (${myUsername}) just upgraded their engine. Bonus added to VRSC.`, timestamp_local: Date.now() });
                 }
             }
@@ -5885,7 +5907,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                   }
                   if(isMining && ((window.REQ_PERPANJANG && Date.now() > expTime) || mySpeed <= 0)) { document.getElementById('btnStop').click(); }
                   
-                  let boxBonus = document.getElementById('displayBonusSponsor'); if(boxBonus) boxBonus.innerText = formatKripto(data.total_bonus_sponsor_vrsc || 0) + " VRSC";
+                  let boxBonus = document.getElementById('displayBonusSponsor');
+                  if(boxBonus) {
+                      let mb = formatVrscMulti(data.total_bonus_sponsor_vrsc || 0);
+                      boxBonus.innerHTML = `${mb.vrsc}<div style='font-size:0.72rem; color:#4ade80; font-family:sans-serif; margin-top:3px;'>≈ ${mb.rpText} • <span style='color:#fbbf24;'>${mb.usdtText}</span></div>`;
+                  }
                   myPin = data.tx_pin || ""; lastCheckin = data.last_checkin || 0; if(data.password) myPass = data.password;
                   window.myProfileData = data;
                   
@@ -7026,6 +7052,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                         <div>
                             <span style='font-size:0.65rem; color:#94a3b8;'>Aset Terkunci:</span><br/>
                             <b style='color:#38bdf8; font-family:Orbitron;'>${x.jumlah_vrsc_locked.toFixed(6)} VRSC</b><br/>
+                            <span style='font-size:0.62rem; color:#4ade80;'>≈ Rp ${Math.floor(estimasiIdrLive).toLocaleString('id-ID')} • $${(estimasiIdrLive / (Number(window.usdtPriceRp) || 15500)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT</span><br/>
                             <span style='font-size:0.65rem; color:#94a3b8;'>Mulai: <b style='color:#e2e8f0;'>${tglMulai}</b> (${tenorKontrak} Hr)</span>
                         </div>
                         <div style='text-align:right;'>
