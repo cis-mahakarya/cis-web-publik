@@ -2839,7 +2839,7 @@
                 if (isJamBonus) totalRewardVrsc += valBonus;
                 let mClaim = formatVrscMulti(totalRewardVrsc);
                 let pesanToast = `CLAIM SUCCESS: +${mClaim.vrsc} (≈ ${mClaim.rpText} | ${mClaim.usdtText})${isJamBonus ? " (Happy Hour Bonus!)" : ""}`; 
-                }
+                
 
                 // =========================================================
                 // LOGIKA EVENT REWARD DINAMIS DARI MASTER
@@ -3397,9 +3397,6 @@
             inputEl.value = ''; 
             updateUI(); 
             
-            // Update angka di layar brankas secara instan
-            let elVrscM = document.getElementById('infoVrscMaster'); if(elVrscM) elVrscM.innerText = formatKripto(myVrscMaster);
-            let elIdrM = document.getElementById('infoIdrMaster'); if(elIdrM) elIdrM.innerText = "Rp " + myRupiahMaster.toLocaleString('id-ID');
             
         } catch(e) {
             window.showToast("Gagal menukar saldo: " + e.message);
