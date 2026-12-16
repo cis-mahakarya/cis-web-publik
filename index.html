@@ -430,6 +430,23 @@
         background-color: #1e293b !important;
         color: #fff !important;
     }
+
+	    /* KOMPATIBILITAS IPHONE / IOS SAFARI (ANTI TERPOTONG & ANTI AUTO-ZOOM) */
+    @supports (height: 100dvh) {
+        body, html { height: 100dvh; }
+        .app-container { min-height: 100dvh; height: 100dvh; max-height: 100dvh; }
+        #auth-screen { min-height: 100dvh; height: 100dvh; }
+        #screen-home { height: calc(100dvh - 55px) !important; padding-bottom: env(safe-area-inset-bottom, 15px); }
+    }
+    .app-container, #auth-screen, #screen-home, .modal-card, .screen-content {
+        -webkit-overflow-scrolling: touch;
+    }
+    @supports (-webkit-touch-callout: none) {
+        input, select, textarea, .input-dark {
+            font-size: 16px !important;
+        }
+    }
+
 	  
   </style>
 </head>
@@ -8017,6 +8034,128 @@ window.simpanBuktiMutasiGambar = async function(btn) {
         }
     }
 };
+
+// ==========================================
+// PATCH KOMPATIBILITAS IPHONE / IOS SAFARI
+// ==========================================
+
+// 1. Preview Bukti TF via Modal Overlay (Anti Pop-up Blocker Safari)
+window.lihatGambarBukti = (urlData) => {
+    if (!urlData) return window.showToast("Bukti gambar tidak ditemukan!");
+    let overlay = document.getElementById('modalPreviewBuktiCis');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'modalPreviewBuktiCis';
+        overlay.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,23,0.95); z-index:99999999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px;';
+        overlay.innerHTML = `
+            <img id="imgPreviewBuktiCis" src="" style="max-width:95%; max-height:78vh; border-radius:10px; border:2px solid #00f2fe; object-fit:contain;"/>
+            <button type="button" onclick="document.getElementById('modalPreviewBuktiCis').style.display='none'" style="margin-top:18px; padding:12px 28px; background:#ef4444; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer;">TUTUP GAMBAR</button>
+        `;
+        document.body.appendChild(overlay);
+    }
+    const imgEl = document.getElementById('imgPreviewBuktiCis');
+    if (imgEl) imgEl.src = urlData;
+    overlay.style.display = 'flex';
+};
+
+// 2. Suara Notifikasi & Alarm Klaim via Web Audio API (Pengganti .ogg yang bisu di iOS)
+window.p2pBeepInterval = null;
+
+window.hentikanSuaraNotif = () => {
+    if (window.p2pBeepInterval) {
+        clearInterval(window.p2pBeepInterval);
+        window.p2pBeepInterval = null;
+    }
+    if (window.p2pAudioPlayer) {
+        window.p2pAudioPlayer.pause();
+        window.p2pAudioPlayer.currentTime = 0;
+    }
+};
+
+window.mainkanSuaraNotif = (isP2P = false) => {
+    try {
+        window.hentikanSuaraNotif();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!window.audioContext) window.audioContext = new AudioCtx();
+        if (window.audioContext.state === 'suspended') window.audioContext.resume();
+
+        let nada = localStorage.getItem("cisNadaDering") || "1";
+        const bunyikanSekali = () => {
+            if (!window.audioContext) return;
+            const now = window.audioContext.currentTime;
+            const freqs = nada === "2" ? [980, 1320] : (nada === "3" ? [660, 880] : [880, 1175]);
+            freqs.forEach((f, idx) => {
+                const osc = window.audioContext.createOscillator();
+                const gain = window.audioContext.createGain();
+                osc.type = nada === "2" ? "square" : "sine";
+                osc.frequency.setValueAtTime(f, now + idx * 0.16);
+                gain.gain.setValueAtTime(0.35, now + idx * 0.16);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.15);
+                osc.connect(gain);
+                gain.connect(window.audioContext.destination);
+                osc.start(now + idx * 0.16);
+                osc.stop(now + idx * 0.16 + 0.16);
+            });
+        };
+
+        bunyikanSekali();
+        if (isP2P) {
+            window.p2pBeepInterval = setInterval(bunyikanSekali, 1500);
+        }
+    } catch (err) {}
+};
+
+// 3. Tombol Salin Rekening / Teks dengan Fallback Safari iOS
+window.salinTeksP2P = (teks) => {
+    const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = teks;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed; top:-9999px; left:-9999px;';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, 99999);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        window.showToast(ok ? "✅ Berhasil disalin: " + teks : "❌ Gagal menyalin teks.");
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(teks).then(() => {
+            window.showToast("✅ Berhasil disalin: " + teks);
+        }).catch(fallbackCopy);
+    } else {
+        fallbackCopy();
+    }
+};
+
+// 4. Simpan & Hitung Ulang Saldo Mining Saat Pindah Aplikasi / Kunci Layar di iPhone
+const simpanMiningIos = () => {
+    if (myVrsc > 0) {
+        localStorage.setItem("cisVrsc", myVrsc);
+        localStorage.setItem("cisLastTick", Date.now());
+    }
+};
+window.addEventListener('pagehide', simpanMiningIos);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        simpanMiningIos();
+    } else if (document.visibilityState === 'visible' && isMining) {
+        let now = Date.now();
+        let lastSaved = parseInt(localStorage.getItem("cisLastTick")) || lastTickMs;
+        let deltaSec = (now - lastSaved) / 1000;
+        let safeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : Number(expTime || 0);
+        let belumExp = !(window.REQ_PERPANJANG && safeExp > 0 && now > safeExp);
+        if (deltaSec > 2 && deltaSec < 86400 && belumExp && mySpeed > 0) {
+            myVrsc += (mySpeed * currentMultiplier * netMultiplier * deltaSec);
+        }
+        lastTickMs = now;
+        localStorage.setItem("cisLastTick", now);
+        updateUI();
+    }
+});
+
 		  
 </script>
 </body>
