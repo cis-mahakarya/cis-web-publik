@@ -1826,7 +1826,8 @@
 	
 	  <script type='module'>
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { initializeFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
 	
     // KONFIGURASI FIREBASE
     const firebaseConfig = {
@@ -1840,7 +1841,8 @@
   };
 
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+
 
     // ==========================================
     // INISIALISASI VARIABEL GLOBAL & HELPER
@@ -2791,7 +2793,11 @@
 		// --- RADAR ANTI-CURANG (IP & DEVICE CHECK) ---
         try {
             // Ambil data IP terbaru (untuk memastikan internet yang digunakan)
-            const ipRes = await fetch('https://api.ipify.org?format=json');
+                     const ipCtrl = new AbortController();
+         const ipTimer = setTimeout(() => ipCtrl.abort(), 2000);
+         const ipRes = await fetch('https://api.ipify.org?format=json', { signal: ipCtrl.signal });
+         clearTimeout(ipTimer);
+
             const ipData = await ipRes.json();
             const currentIP = ipData.ip;
 
@@ -4607,33 +4613,26 @@
 
                 if(dataArr.length === 0) { tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; color:#94a3b8;'>Belum ada transaksi P2P.</td></tr>"; return; }
 
-                // MATA-MATA WA: Tarik nomor WA Partner secara dinamis dari Database
-                let waMap = {};
-                for (let x of dataArr) {
-                    let pEmail = currentP2PTab === "beli" ? x.penjual : x.pembeli;
-                    if(!waMap[pEmail]) {
-                        try {
-                            const uSnap = await getDocs(query(collection(db, "Akun_Publik"), where("email", "==", pEmail)));
-                            if(!uSnap.empty) {
-    let uData = uSnap.docs[0].data();
-    
-    // Siapkan wadah untuk mengumpulkan semua rekening
-    let semuaRekening = [];
-    
-    // Masukkan data jika tidak kosong
-    if (uData.bank) semuaRekening.push(uData.bank);
-    if (uData.ewallet) semuaRekening.push(uData.ewallet);
-    if (uData.crypto) semuaRekening.push(uData.crypto);
+                             // MATA-MATA WA: Tarik nomor WA & Rekening Partner secara PARALEL (Cepat di iPhone)
+             let waMap = {};
+             let uniqueEmails = [...new Set(dataArr.map(x => currentP2PTab === "beli" ? x.penjual : x.pembeli).filter(Boolean))];
+             await Promise.all(uniqueEmails.map(async (pEmail) => {
+                 try {
+                     const uSnap = await getDocs(query(collection(db, "Akun_Publik"), where("email", "==", pEmail)));
+                     if (!uSnap.empty) {
+                         let uData = uSnap.docs[0].data();
+                         let semuaRekening = [];
+                         if (uData.bank) semuaRekening.push(uData.bank);
+                         if (uData.ewallet) semuaRekening.push(uData.ewallet);
+                         if (uData.crypto) semuaRekening.push(uData.crypto);
+                         waMap[pEmail] = {
+                             wa: uData.wa || "",
+                             bank: semuaRekening.length > 0 ? semuaRekening.join("<br/><i class='fa-solid fa-building-columns'></i> ") : "Rekening belum diisi"
+                         };
+                     }
+                 } catch (e) { waMap[pEmail] = { wa: "", bank: "" }; }
+             }));
 
-    waMap[pEmail] = {
-        wa: uData.wa || "",
-        // Gabungkan semua rekening dengan enter (<br/>) agar rapi ke bawah
-        bank: semuaRekening.length > 0 ? semuaRekening.join("<br/><i class='fa-solid fa-building-columns'></i> ") : "Rekening belum diisi"
-    };
-}
-                        } catch(e) { waMap[pEmail] = ""; }
-                    }
-                }
 
                 let html = "";
                 dataArr.forEach(x => {
