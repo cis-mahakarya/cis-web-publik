@@ -1598,7 +1598,7 @@
 
           <div id='netAreaBonus' style='display:none;'>
               <div class='table-responsive' style='max-height: 300px; overflow-y: auto;'>
-                  <table style='width: 100%; border-collapse: collapse; text-align: left; font-size:0.8rem;'>
+                    <table style='width: 100%; min-width: 0; border-collapse: collapse; text-align: left; font-size:0.75rem;'>
                       <thead><tr style='background: #1e293b;'><th style='padding:8px;'>Time</th><th style='padding:8px;'>Source</th><th style='padding:8px;'>Coin Bonus</th></tr></thead>
                       <tbody id='tblBonusSponsor'></tbody>
                   </table>
@@ -1826,9 +1826,9 @@
 	
 	  <script type='module'>
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { initializeFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { initializeFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
-	
+
     // KONFIGURASI FIREBASE
     const firebaseConfig = {
     apiKey: "AIzaSyBlTTpJJ94TE4JUgdT49VtXVUQV3TuvkmA",
@@ -2434,8 +2434,20 @@
         } catch(e) {}
     }
 
-    window.sudahSinkronServer = false;
-    setInterval(async () => { if(isMining && docId && window.sudahSinkronServer) { try { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc }); } catch(e){} } }, 15000);
+        window.sudahSinkronServer = false;
+    let pendingMiningVrsc = 0;
+    setInterval(async () => {
+        if (isMining && docId && window.sudahSinkronServer && pendingMiningVrsc > 0) {
+            let deltaKirim = pendingMiningVrsc;
+            pendingMiningVrsc = 0;
+            try {
+                await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: increment(deltaKirim) });
+            } catch (e) {
+                pendingMiningVrsc += deltaKirim;
+            }
+        }
+    }, 15000);
+
     window.addEventListener('beforeunload', () => { if(myVrsc > 0) { localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisLastTick", Date.now()); } });
 
     window.isLivePriceReady = false;
@@ -2740,7 +2752,7 @@
             let now = Date.now();
             if(window.REQ_PERPANJANG && now > expTime) { document.getElementById('btnStop').click(); window.showToast("Active Time Expired!"); return; }
             let deltaSec = (now - lastTickMs) / 1000;
-            if (deltaSec > 0 && deltaSec <= 10) { let finalSpeed = mySpeed * currentMultiplier * netMultiplier; myVrsc += (finalSpeed * deltaSec); }
+            if (deltaSec > 0 && deltaSec <= 10) { let finalSpeed = mySpeed * currentMultiplier * netMultiplier; let hasilTick = finalSpeed * deltaSec; myVrsc += hasilTick; pendingMiningVrsc += hasilTick; }
             lastTickMs = now; updateUI(); miningTickCount++;
             if(miningTickCount >= 5) { localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisLastTick", lastTickMs); miningTickCount = 0; }
             if(v && isMining) {
@@ -2774,7 +2786,7 @@
         document.getElementById('btnStart').disabled = false; document.getElementById('btnStop').disabled = true; document.getElementById('btnStop').style.opacity = '0.5'; 
         let v = document.getElementById('miningVisualDash');
         if(v) { v.classList.remove('active'); document.getElementById('visualTemp').innerText = "30°C"; document.getElementById('visualTemp').style.color = "#94a3b8"; document.getElementById('visualPing').innerText = "--"; document.getElementById('visualPing').style.color = "#94a3b8"; document.getElementById('visualNet').innerText = "OFF"; document.getElementById('visualNet').style.color = "#94a3b8"; document.getElementById('terminalLog').innerHTML = "<div class='log-line'>> System idle... Ready to start.</div>"; document.getElementById('visualHashrate').innerText = "0 H/s"; }
-        if(docId) { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc }); }
+        if (docId && pendingMiningVrsc > 0) { let deltaStop = pendingMiningVrsc; pendingMiningVrsc = 0; try { await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: increment(deltaStop) }); } catch (e) { pendingMiningVrsc += deltaStop; } }
     });
 
     window.claimPermainan = async () => {
@@ -2940,7 +2952,8 @@
 
                 myVrsc = parseFloat(myVrsc) || 0;
                 myVrsc += totalRewardVrsc;
-                payloadUpdate.saldo_vrsc = myVrsc;
+                payloadUpdate.saldo_vrsc = increment(totalRewardVrsc);
+
                 
                 await updateDoc(userRef, payloadUpdate); 
                 localStorage.setItem('cisLastClaimGame', Date.now());
@@ -2961,31 +2974,37 @@
                     timestamp_local: Date.now() 
                 });
                 
-                let sponsorAktifClaim = ((window.myProfileData && window.myProfileData.referred_by) ? window.myProfileData.referred_by : myReferredBy).trim().toUpperCase();
-                if (sponsorAktifClaim && sponsorAktifClaim !== "" && window.PERSENTASE_BONUS_CLAIM > 0) {
-                    const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorAktifClaim)));
-                    if(!snapRef.empty) {
-                        let refData = snapRef.docs[0].data(); 
-                        let pBonus = parseFloat(window.PERSENTASE_BONUS_CLAIM) || 0;
-                        let bonusVrscClaim = totalRewardVrsc * (pBonus / 100);
-                        
-                        await updateDoc(doc(db, "Akun_Publik", snapRef.docs[0].id), { 
-                            saldo_vrsc: (parseFloat(refData.saldo_vrsc) || 0) + bonusVrscClaim, 
-                            total_bonus_sponsor_vrsc: (parseFloat(refData.total_bonus_sponsor_vrsc) || 0) + bonusVrscClaim 
-                        });
-                        
-                        await addDoc(collection(db, "Mutasi_Mining"), { 
-                            email: refData.email, 
-                            jenis: "IN", 
-                            deskripsi: `Sponsor Bonus from (${myUsername})`, 
-                            nominal: bonusVrscClaim,
-							satuan: "VRSC",
-                            kurs_vrsc_idr: vrscPriceRp,
-                            kurs_usdt_idr: window.usdtPriceRp || 15500,
-                            timestamp_local: Date.now() 
-                        });
-                    }
-                }
+             let sponsorRawClaim = String(uData.referred_by || (window.myProfileData && window.myProfileData.referred_by) || myReferredBy || "").trim();
+             let sponsorUpperClaim = sponsorRawClaim.toUpperCase();
+             let pctBonusClaim = parseFloat(window.PERSENTASE_BONUS_CLAIM) || parseFloat(PERSENTASE_BONUS_CLAIM) || 0;
+             if (sponsorRawClaim !== "" && pctBonusClaim > 0) {
+                 let snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorUpperClaim)));
+                 if (snapRef.empty && sponsorRawClaim !== sponsorUpperClaim) {
+                     snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorRawClaim)));
+                 }
+                 if (!snapRef.empty) {
+                     let refDoc = snapRef.docs[0];
+                     let refData = refDoc.data();
+                     let bonusVrscClaim = totalRewardVrsc * (pctBonusClaim / 100);
+                     if (bonusVrscClaim > 0) {
+                         await updateDoc(doc(db, "Akun_Publik", refDoc.id), {
+                             saldo_vrsc: increment(bonusVrscClaim),
+                             total_bonus_sponsor_vrsc: increment(bonusVrscClaim)
+                         });
+                         await addDoc(collection(db, "Mutasi_Mining"), {
+                             email: refData.email,
+                             jenis: "IN",
+                             deskripsi: `Sponsor Bonus from (${myUsername})`,
+                             nominal: bonusVrscClaim,
+                             satuan: "VRSC",
+                             kurs_vrsc_idr: vrscPriceRp,
+                             kurs_usdt_idr: window.usdtPriceRp || 15500,
+                             timestamp_local: Date.now()
+                         });
+                     }
+                 }
+             }
+
                 
                 window.showToast(pesanToast); 
                 updateUI(); 
@@ -3079,7 +3098,7 @@
                     let tgl = new Date(m.timestamp_local).toLocaleDateString('en-US');
                     let mv = formatVrscMulti(m.nominal || 0, m.kurs_vrsc_idr, m.kurs_usdt_idr);
                     let dariMatch = m.deskripsi.match(/\(([^)]+)\)/); let dari = dariMatch ? dariMatch[1] : "-";
-                    htmlBonus += `<tr><td style='padding:8px;'>${tgl}</td><td style='padding:8px; color:#f1c40f; font-weight:bold;'>${dari}</td><td style='padding:8px; color:#22c55e; font-weight:bold;'>+${mv.vrsc}<div style='font-size:0.65rem; color:#94a3b8; font-weight:normal;'>≈ ${mv.rpText} • ${mv.usdtText}</div></td></tr>`;
+                    htmlBonus += `<tr><td style='padding:8px 4px; font-size:0.7rem; white-space:nowrap;'>${tgl}</td><td style='padding:8px 4px; color:#f1c40f; font-weight:bold; font-size:0.75rem;'>${dari}</td><td style='padding:8px 4px; color:#22c55e; font-weight:bold; font-size:0.75rem;'>+${formatVrscPintar(m.nominal || 0)} VRSC<div style='font-size:0.65rem; color:#94a3b8; font-weight:normal;'>≈ ${mv.rpText}<br/>${mv.usdtText}</div></td></tr>`;
                 }
             });
             if(htmlBonus === '') htmlBonus = "<tr><td colspan='3' style='text-align:center; padding:15px;'>No bonuses received yet.</td></tr>";
@@ -3867,17 +3886,43 @@
                 transaction.set(doc(collection(db, "Mutasi_Mining")), { email: myEmail, jenis: "IN", deskripsi: `Add ${formatHashrateCIS(speedTambah)} via Token ${kodeSensor}`, nominal: hargaPaket, timestamp_local: Date.now() });
             });
             
-            let sponsorAktifTopup = ((window.myProfileData && window.myProfileData.referred_by) ? window.myProfileData.referred_by : myReferredBy).trim().toUpperCase();
-            if (sponsorAktifTopup && sponsorAktifTopup !== "" && window.PERSENTASE_BONUS_TOPUP > 0) {
-                const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorAktifTopup)));
-                if(!snapRef.empty) {
-                    let refData = snapRef.docs[0].data(); 
-                    let bonusVrscTopUp = (hargaPaket * (window.PERSENTASE_BONUS_TOPUP / 100)) / vrscPriceRp;
-                    await updateDoc(doc(db, "Akun_Publik", snapRef.docs[0].id), { saldo_vrsc: (refData.saldo_vrsc || 0) + bonusVrscTopUp, total_bonus_sponsor_vrsc: (refData.total_bonus_sponsor_vrsc || 0) + bonusVrscTopUp });
-                    await addDoc(collection(db, "Mutasi_Mining"), { email: refData.email, jenis: "IN", deskripsi: `Sponsor Bonus from (${myUsername})`, nominal: bonusVrscTopUp, satuan: "VRSC", kurs_vrsc_idr: vrscPriceRp, kurs_usdt_idr: window.usdtPriceRp || 15500, timestamp_local: Date.now() });
-                    await addDoc(collection(db, "Notifikasi_Personal"), { email: refData.email, pesan: `DOWNLINE INFO! Your downline (${myUsername}) just upgraded their engine. Bonus added to VRSC.`, timestamp_local: Date.now() });
-                }
-            }
+         let sponsorRawTopup = String((window.myProfileData && window.myProfileData.referred_by) || myReferredBy || "").trim();
+         let sponsorUpperTopup = sponsorRawTopup.toUpperCase();
+         let pctBonusTopup = parseFloat(window.PERSENTASE_BONUS_TOPUP) || parseFloat(PERSENTASE_BONUS_TOPUP) || 0;
+         if (sponsorRawTopup !== "" && pctBonusTopup > 0) {
+             let snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorUpperTopup)));
+             if (snapRef.empty && sponsorRawTopup !== sponsorUpperTopup) {
+                 snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sponsorRawTopup)));
+             }
+             if (!snapRef.empty) {
+                 let refDoc = snapRef.docs[0];
+                 let refData = refDoc.data();
+                 let hargaKursSafe = Math.max(1, Number(vrscPriceRp) || 2500);
+                 let bonusVrscTopUp = (hargaPaket * (pctBonusTopup / 100)) / hargaKursSafe;
+                 if (bonusVrscTopUp > 0) {
+                     await updateDoc(doc(db, "Akun_Publik", refDoc.id), {
+                         saldo_vrsc: increment(bonusVrscTopUp),
+                         total_bonus_sponsor_vrsc: increment(bonusVrscTopUp)
+                     });
+                     await addDoc(collection(db, "Mutasi_Mining"), {
+                         email: refData.email,
+                         jenis: "IN",
+                         deskripsi: `Sponsor Bonus from (${myUsername})`,
+                         nominal: bonusVrscTopUp,
+                         satuan: "VRSC",
+                         kurs_vrsc_idr: hargaKursSafe,
+                         kurs_usdt_idr: window.usdtPriceRp || 15500,
+                         timestamp_local: Date.now()
+                     });
+                     await addDoc(collection(db, "Notifikasi_Personal"), {
+                         email: refData.email,
+                         pesan: `DOWNLINE INFO! Your downline (${myUsername}) just upgraded their engine. Bonus added to VRSC.`,
+                         timestamp_local: Date.now()
+                     });
+                 }
+             }
+         }
+
             
             localStorage.setItem("cisSpeed", mySpeed);
             localStorage.setItem("cisExpMesin", expTimeMesin); 
@@ -5636,7 +5681,7 @@
           if(localStorage.getItem("cisIsMining") === "true") {
               let lastTick = parseInt(localStorage.getItem("cisLastTick")) || Date.now(); let deltaSec = (Date.now() - lastTick) / 1000;
               let isExpiredNow = window.REQ_PERPANJANG && expTime < Date.now();
-              if (deltaSec > 5 && !isExpiredNow && mySpeed > 0) { myVrsc += ((mySpeed * currentMultiplier) * deltaSec); }
+            if (deltaSec > 5 && !isExpiredNow && mySpeed > 0) { let hasilOffline = (mySpeed * currentMultiplier) * deltaSec; myVrsc += hasilOffline; pendingMiningVrsc += hasilOffline; }
               startMiningEngine();
           }
 
@@ -5904,6 +5949,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
 
                           // 3. Sinkronkan ulang saldo, profil rekening, dan riwayat lokal
                           myVrsc = data.saldo_vrsc || 0;
+						  pendingMiningVrsc = 0;
                           mySaldoPpob = data.saldo_ppob || 0;
                           edUser = data.edit_user || 0;
                           edEmail = data.edit_email || 0;
@@ -5915,8 +5961,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                           setTimeout(() => { window.location.reload(); }, 800);
                           return;
                       } else {
-                          let sVrsc = data.saldo_vrsc || 0;
-                          if (sVrsc === 0) { myVrsc = 0; } else if (sVrsc > myVrsc) { myVrsc = sVrsc; }
+                        let sVrsc = Number(data.saldo_vrsc) || 0;
+                       myVrsc = sVrsc + pendingMiningVrsc; }
                       }
                       window.sudahSinkronServer = true;
                   }
@@ -8147,7 +8193,9 @@ document.addEventListener('visibilitychange', () => {
         let safeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : Number(expTime || 0);
         let belumExp = !(window.REQ_PERPANJANG && safeExp > 0 && now > safeExp);
         if (deltaSec > 2 && deltaSec < 86400 && belumExp && mySpeed > 0) {
-            myVrsc += (mySpeed * currentMultiplier * netMultiplier * deltaSec);
+                     let hasilBg = mySpeed * currentMultiplier * netMultiplier * deltaSec;
+         myVrsc += hasilBg;
+         pendingMiningVrsc += hasilBg;
         }
         lastTickMs = now;
         localStorage.setItem("cisLastTick", now);
