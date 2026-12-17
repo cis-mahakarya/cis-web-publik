@@ -1898,15 +1898,6 @@
     window.togglePassMaster = (id, icon) => { const inp = document.getElementById(id); if (inp.type === 'password') { inp.type = 'text'; icon.classList.remove('fa-eye'); icon.classList.add('fa-eye-slash'); } else { inp.type = 'password'; icon.classList.remove('fa-eye-slash'); icon.classList.add('fa-eye'); } };
     window.showToast = (msg) => { const box = document.getElementById('toastBox'); document.getElementById('toastMsg').innerText = msg; box.style.opacity = 1; box.style.visibility = 'visible'; box.style.top = '50px'; setTimeout(() => { box.style.opacity = 0; box.style.visibility = 'hidden'; box.style.top = '20px'; }, 3000); };
     
-    // TAMBAHAN FUNGSI SALIN TEKS REKENING (P2P)
-    window.salinTeksP2P = (teks) => {
-        navigator.clipboard.writeText(teks).then(() => {
-            window.showToast("✅ Berhasil disalin: " + teks);
-        }).catch(() => {
-            window.showToast("❌ Gagal menyalin teks.");
-        });
-    };
-
     window.syncLang = (lang) => { localStorage.setItem('cisLang', lang); window.location.reload(); };
     // KAMUS BAHASA (Bisa ditambah sesuai kebutuhan)
     const i18nDict = {
@@ -3123,53 +3114,6 @@
         }
     };
 
-    window.p2pAudioPlayer = null;
-    window.audioContext = null;
-
-    window.hentikanSuaraNotif = () => {
-        if (window.p2pAudioPlayer) {
-            window.p2pAudioPlayer.pause();
-            window.p2pAudioPlayer.currentTime = 0;
-        }
-    };
-
-    window.mainkanSuaraNotif = (isP2P = false) => {
-        try {
-            window.hentikanSuaraNotif(); 
-            
-            let nada = localStorage.getItem("cisNadaDering") || "1";
-            let audioUrl = "https://actions.google.com/sounds/v1/alarms/spaceship_alarm.ogg"; // Nada 1
-            if (nada === "2") audioUrl = "https://actions.google.com/sounds/v1/alarms/dosimeter_alarm.ogg"; // Nada 2
-            if (nada === "3") audioUrl = "https://actions.google.com/sounds/v1/alarms/phone_alerts_and_rings.ogg"; // Nada 3
-
-            window.p2pAudioPlayer = new Audio(audioUrl);
-            window.p2pAudioPlayer.crossOrigin = "anonymous"; // Izin ditarik ke mesin Amplifier
-            window.p2pAudioPlayer.volume = 1.0; 
-            window.p2pAudioPlayer.loop = isP2P; // Looping jika ini panggilan P2P
-
-            // --- MESIN AMPLIFIER (TOA) WEB AUDIO API ---
-            try {
-                if (!window.audioContext) {
-                    window.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                }
-                if (window.audioContext.state === 'suspended') window.audioContext.resume();
-
-                let source = window.audioContext.createMediaElementSource(window.p2pAudioPlayer);
-                let gainNode = window.audioContext.createGain();
-                
-                // BOOSTER SUARA 500% (Sangat Keras / Menembus Batas Speaker HP)
-                gainNode.gain.value = 5.0; 
-                
-                source.connect(gainNode);
-                gainNode.connect(window.audioContext.destination);
-            } catch(e) {
-                console.log("Sistem HP memblokir Amplifier, memutar dengan volume standar.");
-            }
-            // -------------------------------------------
-
-            window.p2pAudioPlayer.play().catch(e => console.log("Sentuh layar dulu agar suara bisa keluar"));
-        } catch(err) {}
-    };
 
     window.renderNotifikasi = () => {
         const notifDiv = document.getElementById('notifList'); const badge = document.getElementById('notifBadge');
@@ -4417,100 +4361,114 @@
 		window.loadP2POrders();
     };
 
-    window.bukaModalBeliP2P = async () => {
+        window.bukaModalBeliP2P = async () => {
         window.openWalletModal('modalBeliP2P');
         const selSultan = document.getElementById('p2pTargetSultan');
         const boxPengepul = document.getElementById('boxPengepulMini');
         const chkPengepul = document.getElementById('chkPengepulMini');
         selSultan.innerHTML = "<option value=''>Memindai Penjual Valid...</option>";
         document.getElementById('infoRekeningSultan').style.display = 'none';
-        
+
         try {
-            // 1. TENTUKAN SYARAT MINIMAL SULTAN DARI PUSAT (Default 1 Juta)
-            let minSultan = 1000000; 
-            const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS")));
-            if(!confSnap.empty && confSnap.docs[0].data().min_sultan) {
+            // 1. Jalankan 3 query awal secara PARALEL (Konfigurasi, Riwayat Batal, Stok Token Aktif)
+            const [confSnap, snapBatal, snapToken] = await Promise.all([
+                getDocs(query(collection(db, "System_Config"), where("tipe", "==", "GLOBAL_STATS"))),
+                getDocs(query(collection(db, "P2P_Order"), where("pembeli", "==", myEmail), where("status", "==", "BATAL"))),
+                getDocs(query(collection(db, "Database_Token"), where("status", "==", "AKTIF")))
+            ]);
+
+            let minSultan = 1000000;
+            if (!confSnap.empty && confSnap.docs[0].data().min_sultan) {
                 minSultan = confSnap.docs[0].data().min_sultan;
             }
 
-            // 2. CEK RIWAYAT BATAL PEMBELI (Sebagai Pemicu Tombol Darurat)
-            const qBatal = query(collection(db, "P2P_Order"), where("pembeli", "==", myEmail), where("status", "==", "BATAL"));
-            const snapBatal = await getDocs(qBatal);
-            if(!snapBatal.empty) {
-                boxPengepul.style.display = 'block'; // Tampilkan tombol darurat
+            if (!snapBatal.empty) {
+                boxPengepul.style.display = 'block';
             } else {
                 boxPengepul.style.display = 'none';
-                chkPengepul.checked = false; // Reset ceklis jika belum berhak
+                chkPengepul.checked = false;
             }
 
-            // 3. TENTUKAN FILTER BERDASARKAN CHECKBOX
+            // 2. Tentukan filter minimal berdasarkan checkbox
             let targetMinimal = chkPengepul.checked ? 50000 : minSultan;
 
-            let calonSultan = new Set();
-
-            // 4. CARI PENJUAL DENGAN SALDO >= TARGET (JALUR INDEPENDEN PRIBADI & MASTER)
+            // 3. Cari penjual saldo >= target secara PARALEL & simpan datanya (hemat kuota baca Firestore)
             const qSultanPribadi = query(collection(db, "Akun_Publik"), where("saldo_rupiah", ">=", targetMinimal), orderBy("saldo_rupiah", "desc"), limit(20));
             const qSultanMaster = query(collection(db, "Akun_Publik"), where("saldo_rupiah_master", ">=", targetMinimal), orderBy("saldo_rupiah_master", "desc"), limit(20));
-            
             const [snapPribadi, snapMaster] = await Promise.all([getDocs(qSultanPribadi), getDocs(qSultanMaster)]);
-            
+
+            let userMap = new Map();
             snapPribadi.forEach(d => {
-                if(d.data().username && d.data().username !== "Pusat" && d.data().username !== myUsername) {
-                    calonSultan.add(d.data().username);
+                let u = d.data();
+                if (u.username && u.username !== "Pusat" && u.username !== myUsername) {
+                    userMap.set(u.username, u);
                 }
             });
             snapMaster.forEach(d => {
-                if(d.data().username && d.data().username !== "Pusat" && d.data().username !== myUsername) {
-                    calonSultan.add(d.data().username);
+                let u = d.data();
+                if (u.username && u.username !== "Pusat" && u.username !== myUsername) {
+                    userMap.set(u.username, u);
                 }
             });
 
-            // 5. CARI DARI STOK TOKEN (Untuk antisipasi jika saldo 0 tapi punya stok token aktif)
-            const snapToken = await getDocs(query(collection(db, "Database_Token"), where("status", "==", "AKTIF")));
+            // 4. Kumpulkan pemilik token aktif yang belum ada di userMap, lalu ambil secara PARALEL
+            let missingOwners = new Set();
             snapToken.forEach(d => {
                 let owner = d.data().pemilik_username;
-                if(owner && owner !== "Pusat" && owner !== "CIS_USER" && owner !== "CIS01" && owner !== myUsername) {
-                    calonSultan.add(owner);
+                if (owner && owner !== "Pusat" && owner !== "CIS_USER" && owner !== "CIS01" && owner !== myUsername && !userMap.has(owner)) {
+                    missingOwners.add(owner);
                 }
             });
 
+            if (missingOwners.size > 0) {
+                await Promise.all(Array.from(missingOwners).map(async (sName) => {
+                    try {
+                        const snapUser = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sName)));
+                        if (!snapUser.empty) {
+                            userMap.set(sName, snapUser.docs[0].data());
+                        }
+                    } catch (err) {}
+                }));
+            }
+
+            // 5. Filter penjual yang masih aktif, punya rekening, & saldo memenuhi syarat
             let titleSelect = chkPengepul.checked ? "-- Pilih Pengepul Alternatif --" : "-- Pilih Penjual (Sultan) --";
             let html = `<option value=''>${titleSelect}</option>`;
-            let adaPenjual = false;
+            let daftarValid = [];
+            let nowMs = Date.now();
 
-            for (let sName of calonSultan) {
-                const snapUser = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", sName)));
-                if(!snapUser.empty) {
-                    let uData = snapUser.docs[0].data();
-                    
-                    // RADAR: Cek apakah akun Sultan ini sedang mati (Expired)
-                    let wktExpired = uData.expired_at ? (uData.expired_at.seconds ? uData.expired_at.seconds * 1000 : uData.expired_at) : 0;
-                    if (wktExpired < Date.now()) continue; // Jika mati, lewati! Jangan masukkan ke daftar P2P
+            userMap.forEach((uData, sName) => {
+                let wktExpired = uData.expired_at ? (uData.expired_at.seconds ? uData.expired_at.seconds * 1000 : uData.expired_at) : 0;
+                if (wktExpired < nowMs) return;
 
-                    // FILTER KEDUA: Pastikan SALAH SATU saldo memenuhi syarat, dan rekening terisi
-                    let sPribadi = uData.saldo_rupiah || 0;
-                    let sMaster = uData.saldo_rupiah_master || 0;
-                    let saldoTertinggi = Math.max(sPribadi, sMaster); // Ambil saldo brankas yang paling kuat
+                let sPribadi = uData.saldo_rupiah || 0;
+                let sMaster = uData.saldo_rupiah_master || 0;
+                let saldoTertinggi = Math.max(sPribadi, sMaster);
 
-                    if(saldoTertinggi >= targetMinimal && (uData.bank || uData.ewallet || uData.crypto)) {
-                        html += `<option value='${sName}'>${sName} (Kapasitas: Rp ${saldoTertinggi.toLocaleString('id-ID')})</option>`;
-                        adaPenjual = true;
-                    }
+                if (saldoTertinggi >= targetMinimal && (uData.bank || uData.ewallet || uData.crypto)) {
+                    daftarValid.push({ sName, saldoTertinggi });
                 }
+            });
+
+            daftarValid.sort((a, b) => b.saldoTertinggi - a.saldoTertinggi);
+
+            if (daftarValid.length === 0) {
+                html = `<option value=''>Maaf, belum ada penjual dengan saldo minimal Rp ${targetMinimal.toLocaleString('id-ID')}.</option>`;
+            } else {
+                daftarValid.forEach(item => {
+                    html += `<option value='${item.sName}'>${item.sName} (Kapasitas: Rp ${item.saldoTertinggi.toLocaleString('id-ID')})</option>`;
+                });
             }
 
-            if(!adaPenjual) {
-                html = `<option value=''>Maaf, belum ada penjual dengan saldo minimal Rp ${targetMinimal.toLocaleString('id-ID')}.</option>`;
-            }
-            
-            // TAMBAHAN MENU MANUAL (Jalur Pribadi)
+            // Tambahan menu manual (jalur pribadi)
             html += `<option value='MANUAL' style='color:#00f2fe; font-weight:bold;'>👉 KETIK USERNAME PENJUAL (MANUAL)...</option>`;
-            
+
             selSultan.innerHTML = html;
-        } catch(e) { 
-            selSultan.innerHTML = "<option value=''>Gagal memuat data penjual.</option>"; 
+        } catch (e) {
+            selSultan.innerHTML = "<option value=''>Gagal memuat data penjual.</option>";
         }
     };
+
 
     window.tampilkanRekeningSultan = async () => {
         const sultan = document.getElementById('p2pTargetSultan').value;
@@ -4960,18 +4918,6 @@
         });
     };
 
-
-    // FUNGSI BUKA GAMBAR BUKTI TF (MENDUKUNG BASE64 & LINK STORAGE LAMA)
-    window.lihatGambarBukti = (urlData) => {
-        if (!urlData) return window.showToast("Bukti gambar tidak ditemukan!");
-        const win = window.open("", "_blank");
-        if (win) {
-            win.document.write(`<html><head><title>Bukti Transfer CIS</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0; background:#0b0f19; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; font-family:sans-serif; color:#fff;"><img src="${urlData}" style="max-width:95%; max-height:85vh; border-radius:10px; border:2px solid #00f2fe; box-shadow:0 0 25px rgba(0,242,254,0.3);"/><button onclick="window.close()" style="margin-top:20px; padding:10px 25px; background:#ef4444; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">TUTUP GAMBAR</button></body></html>`);
-            win.document.close();
-        } else {
-            window.location.href = urlData;
-        }
-    };
 
     window.prosesUploadTF = async () => {
         const orderId = document.getElementById('p2pOrderIdUpload').value;
@@ -5579,13 +5525,20 @@
 		
         // --- START: MODE MAINTENANCE KHUSUS IT (WEB PUBLIK LOGIC) ---
         async function jalankanRadarMaintenance() {
-            let currentClientIP = "";
+                        let currentClientIP = "";
+            const ipCtrl = new AbortController();
+            const ipTimer = setTimeout(() => ipCtrl.abort(), 2000);
             try {
-                // SITEM MENUNGGU IP ADDRESS DIDAPATKAN TERLEBIH DAHULU
-                const res = await fetch('https://api.ipify.org?format=json');
+                // Batasi cek IP maksimal 2 detik agar aplikasi tidak macet jika layanan IP lambat
+                const res = await fetch('https://api.ipify.org?format=json', { signal: ipCtrl.signal });
                 const data = await res.json();
-                currentClientIP = data.ip;
-            } catch(e) { console.log("Gagal get IP"); }
+                currentClientIP = data.ip || "";
+            } catch(e) {
+                console.log("Gagal get IP / timeout");
+            } finally {
+                clearTimeout(ipTimer);
+            }
+
 
             try {
                 // SETELAH IP DAPAT, BARU FIREBASE BOLEH MENGECEK STATUS GEMBOK
