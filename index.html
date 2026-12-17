@@ -2634,11 +2634,12 @@
         try {
             let fileUrl = "";
             
-            // 1. Upload ke Storage jika ada gambar
-            if(file) {
-                if(btn) btn.innerHTML = "<i class='fa-solid fa-cloud-arrow-up fa-bounce'></i> UPLOADING FOTO...";
-                fileUrl = await window.kompresGambarKeBase64(file, 650, 0.6);
+            // 1. Simpan lampiran foto ke koleksi khusus Bukti_Gambar jika ada gambar
+            if (file) {
+                if (btn) btn.innerHTML = "<i class='fa-solid fa-cloud-arrow-up fa-bounce'></i> UPLOADING FOTO...";
+                fileUrl = await window.simpanBuktiKeKoleksi(file, "HELP_CENTER", 650, 0.6);
             }
+
             
             // 2. Simpan Data ke Firestore
             if(btn) btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENYIMPAN KE PUSAT...";
@@ -3541,7 +3542,7 @@
         }
     };
 
-    window.prosesPpob = async () => {
+        window.prosesPpob = async () => {
         if(!myPin) return window.showToast("Buat PIN Transaksi di Profil dulu!");
         if (window.myProfileData && String(window.myProfileData.role || "").toUpperCase() === "MITRA") {
             return msg('msgPpob', "Fitur PPOB tidak tersedia untuk akun Distributor Mitra.", "error");
@@ -3575,10 +3576,10 @@
         btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES...";
 
         try {
-            let urlBuktiQris = "";
+            let base64Qris = "";
             if (fileQris) {
-                btn.innerHTML = "<i class='fa-solid fa-cloud-arrow-up fa-bounce'></i> UPLOAD BUKTI QRIS...";
-                urlBuktiQris = await window.kompresGambarKeBase64(fileQris, 650, 0.6);
+                btn.innerHTML = "<i class='fa-solid fa-cloud-arrow-up fa-bounce'></i> MENGOMPRES QRIS...";
+                base64Qris = await window.kompresGambarKeBase64(fileQris, 650, 0.6);
             }
 
             let finalStatusPpob = window.PPOB_AUTO_API ? "PENDING" : "MENUNGGU_ACC";
@@ -3618,7 +3619,16 @@
                     status: finalStatusPpob,
                     waktu: serverTimestamp()
                 };
-                if (urlBuktiQris !== "") payloadTransaksi.bukti_qris = urlBuktiQris;
+                if (base64Qris !== "") {
+                    const buktiRef = doc(collection(db, "Bukti_Gambar"));
+                    tx.set(buktiRef, {
+                        data: base64Qris,
+                        tipe: "PPOB_QRIS",
+                        uploader: myEmail || myUsername || "UNKNOWN",
+                        created_at: serverTimestamp()
+                    });
+                    payloadTransaksi.bukti_qris = "BUKTI_ID:" + buktiRef.id;
+                }
 
                 tx.set(doc(collection(db, "Transaksi_PPOB")), payloadTransaksi);
                 tx.set(doc(collection(db, "Mutasi_Mining")), {
@@ -4919,41 +4929,51 @@
     };
 
 
-    window.prosesUploadTF = async () => {
+        window.prosesUploadTF = async () => {
         const orderId = document.getElementById('p2pOrderIdUpload').value;
         const file = document.getElementById('inpFileTF').files[0];
-        if(!file) return window.showToast("Pilih foto bukti transfer dulu!");
+        if (!file) return window.showToast("Pilih foto bukti transfer dulu!");
 
         const btn = document.getElementById('btnSubmitTF');
         btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGOMPRES & UPLOAD...";
         document.getElementById('statusUploadTF').innerText = "";
 
         try {
-            // Kompres gambar langsung ke Base64 tanpa menyentuh Firebase Storage
-            const downloadURL = await window.kompresGambarKeBase64(file, 650, 0.6);
+            const base64Foto = await window.kompresGambarKeBase64(file, 650, 0.6);
 
             await runTransaction(db, async (transaction) => {
                 const orderRef = doc(db, "P2P_Order", orderId);
                 const oDoc = await transaction.get(orderRef);
-                if(oDoc.exists()) {
-                    let oData = oDoc.data();
-                    transaction.update(orderRef, { status: "DIBAYAR", bukti_tf: downloadURL });
-                    transaction.set(doc(collection(db, "Notifikasi_Personal")), {
-                        email: oData.penjual,
-                        pesan: `🔔 P2P: Pembeli (${oData.pembeli_user}) telah MENGUPLOAD BUKTI TF. Segera cek dan Kirim Token!`,
-                        order_id: orderId,
-                        timestamp_local: Date.now()
-                    });
-                }
+                if (!oDoc.exists()) throw new Error("Data order tidak ditemukan.");
+
+                let oData = oDoc.data();
+                const buktiRef = doc(collection(db, "Bukti_Gambar"));
+                transaction.set(buktiRef, {
+                    data: base64Foto,
+                    tipe: "P2P_TF",
+                    order_id: orderId,
+                    uploader: myEmail || myUsername || "UNKNOWN",
+                    created_at: serverTimestamp()
+                });
+                transaction.update(orderRef, { status: "DIBAYAR", bukti_tf: "BUKTI_ID:" + buktiRef.id });
+                transaction.set(doc(collection(db, "Notifikasi_Personal")), {
+                    email: oData.penjual,
+                    pesan: `🔔 P2P: Pembeli (${oData.pembeli_user}) telah MENGUPLOAD BUKTI TF. Segera cek dan Kirim Token!`,
+                    order_id: orderId,
+                    timestamp_local: Date.now()
+                });
             });
 
             window.showToast("Bukti TF Berhasil Diupload!");
             document.getElementById('inpFileTF').value = "";
             document.getElementById('modalUploadTF').style.display = 'none';
             window.loadP2POrders();
-        } catch(e) { document.getElementById('statusUploadTF').innerText = "Gagal upload: " + e.message; }
+        } catch (e) {
+            document.getElementById('statusUploadTF').innerText = "Gagal upload: " + (e.message || e);
+        }
         btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-upload'></i> SUBMIT BUKTI";
     };
+
 
     window.prosesAksiP2P = async (orderId, aksi) => {
         if(!confirm(`Lanjutkan aksi: ${aksi}?`)) return;
@@ -7773,13 +7793,13 @@ window.kirimDepositMitra = async () => {
     const btn = document.getElementById('btnMitraKirimDeposit');
     btn.disabled = true; btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGIRIM...";
     try {
-        const buktiBase64 = await window.kompresGambarKeBase64(file, 650, 0.6);
+        const buktiRefId = await window.simpanBuktiKeKoleksi(file, "DEPOSIT_MITRA", 650, 0.6);
         await addDoc(collection(db, "Laporan_Setoran"), {
             username: myUsername,
             email: myEmail,
             tipe: "DEPOSIT_MITRA",
             nominal: nominal,
-            bukti_tf: buktiBase64,
+            bukti_tf: buktiRefId,
             status: "PENDING",
             waktu_lapor: serverTimestamp()
         });
@@ -8052,73 +8072,71 @@ window.openAkuntansiTeamModal = () => {
         };
 
 				window.loadRiwayatSetoranSultan = () => {
-            const listEl = document.getElementById('listRiwayatSetoranSultan');
-            if(!listEl) return;
-            onSnapshot(query(collection(db, "Laporan_Setoran"), where("email", "==", myEmail), orderBy("waktu_lapor", "desc"), limit(10)), (snap) => {
-                let html = "";
-                snap.forEach(d => {
-                    let x = d.data();
-                    let tgl = x.waktu_lapor ? new Date(x.waktu_lapor.seconds * 1000).toLocaleString('id-ID') : '-';
-                    let cl = x.status === "DISETUJUI" ? "#2ecc71" : (x.status === "DITOLAK" ? "#ef4444" : "#f59e0b");
-                    let linkBukti = x.bukti_tf ? `<a href="${x.bukti_tf}" target="_blank" style="color:#38bdf8; font-size:0.65rem; text-decoration:none;"><i class="fa-solid fa-eye"></i> Lihat Bukti</a>` : "";
-                    html += `<div style='display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding:8px 0;'>
-                        <div><b style='color:#fff;'>Rp ${x.nominal.toLocaleString('id-ID')}</b><br/><span style='color:#94a3b8; font-size:0.65rem;'>${tgl}</span></div>
-                        <div style='text-align:right;'><b style='color:${cl}; font-size:0.75rem;'>${x.status}</b><br/>${linkBukti}</div>
-                    </div>`;
-                });
-                listEl.innerHTML = html || "<div style='text-align:center; color:#94a3b8;'>Belum ada laporan.</div>";
-            });
-        };
+    const listEl = document.getElementById('listRiwayatSetoranSultan');
+    if (!listEl) return;
+    onSnapshot(query(collection(db, "Laporan_Setoran"), where("email", "==", myEmail), orderBy("waktu_lapor", "desc"), limit(10)), (snap) => {
+        let html = "";
+        snap.forEach(d => {
+            let x = d.data();
+            let tgl = x.waktu_lapor ? new Date(x.waktu_lapor.seconds * 1000).toLocaleString('id-ID') : '-';
+            let cl = x.status === "DISETUJUI" ? "#2ecc71" : (x.status === "DITOLAK" ? "#ef4444" : "#f59e0b");
+            let linkBukti = x.bukti_tf ? `<button type="button" onclick='window.lihatGambarBukti("${x.bukti_tf}")' style="background:none; border:none; padding:0; cursor:pointer; color:#38bdf8; font-size:0.65rem;"><i class="fa-solid fa-eye"></i> Lihat Bukti</button>` : "";
+            html += `<div style='display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding:8px 0;'>
+                <div><b style='color:#fff;'>Rp ${x.nominal.toLocaleString('id-ID')}</b><br/><span style='color:#94a3b8; font-size:0.65rem;'>${tgl}</span></div>
+                <div style='text-align:right;'><b style='color:${cl}; font-size:0.75rem;'>${x.status}</b><br/>${linkBukti}</div>
+            </div>`;
+        });
+        listEl.innerHTML = html || "<div style='text-align:center; color:#94a3b8;'>Belum ada laporan.</div>";
+    });
+};
 
-                window.kirimLaporanSetoran = async () => {
-            let nominal = parseInt(document.getElementById('inpLaporSetoran').value, 10);
-            let fileInput = document.getElementById('inpFileSetoran');
-            let file = fileInput && fileInput.files ? fileInput.files[0] : null;
+window.kirimLaporanSetoran = async () => {
+    let nominal = parseInt(document.getElementById('inpLaporSetoran').value, 10);
+    let fileInput = document.getElementById('inpFileSetoran');
+    let file = fileInput && fileInput.files ? fileInput.files[0] : null;
 
-            if(!nominal || nominal <= 0) return window.showToast("Masukkan nominal yang valid!");
-            if(!file) return window.showToast("Silakan upload foto bukti transfer!");
-            
-            // --- KAWAT BERDURI: CEGAH TRANSFER BERLEBIH / DOUBLE BAYAR ---
-            if (typeof window.SISA_WAJIB_SETOR === 'undefined') return window.showToast("Harap tunggu, sistem sedang menghitung tagihan.");
-            if (window.SISA_WAJIB_SETOR <= 0) return window.showToast("TIDAK ADA TAGIHAN! Sisa Wajib Setor Anda saat ini Rp 0.");
-            if (nominal > window.SISA_WAJIB_SETOR) {
-                return window.showToast(`DITOLAK! Nominal laporan melebihi Sisa Wajib Setor (Maksimal Rp ${window.SISA_WAJIB_SETOR.toLocaleString('id-ID')})`);
-            }
-            // -------------------------------------------------------
+    if (!nominal || nominal <= 0) return window.showToast("Masukkan nominal yang valid!");
+    if (!file) return window.showToast("Silakan upload foto bukti transfer!");
 
-            if(!confirm(`Kirim laporan setoran sebesar Rp ${nominal.toLocaleString('id-ID')} ke Master Pusat?`)) return;
-            
-            const btn = document.querySelector(`button[onclick='window.kirimLaporanSetoran()']`);
-            btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGOMPRES & MENGIRIM..."; btn.disabled = true;
+    // --- KAWAT BERDURI: CEGAH TRANSFER BERLEBIH / DOUBLE BAYAR ---
+    if (typeof window.SISA_WAJIB_SETOR === 'undefined') return window.showToast("Harap tunggu, sistem sedang menghitung tagihan.");
+    if (window.SISA_WAJIB_SETOR <= 0) return window.showToast("TIDAK ADA TAGIHAN! Sisa Wajib Setor Anda saat ini Rp 0.");
+    if (nominal > window.SISA_WAJIB_SETOR) {
+        return window.showToast(`DITOLAK! Nominal laporan melebihi Sisa Wajib Setor (Maksimal Rp ${window.SISA_WAJIB_SETOR.toLocaleString('id-ID')})`);
+    }
+    // -------------------------------------------------------
 
-            try {
-                // 1. Kompres bukti ke Base64 ringan (tanpa Firebase Storage)
-                const buktiBase64 = await window.kompresGambarKeBase64(file, 650, 0.6);
+    if (!confirm(`Kirim laporan setoran sebesar Rp ${nominal.toLocaleString('id-ID')} ke Master Pusat?`)) return;
 
-                // 2. Simpan langsung ke Firestore
-                await addDoc(collection(db, "Laporan_Setoran"), {
-                    username: myUsername || "TIM",
-                    email: myEmail || "",
-                    nominal: nominal,
-                    bukti_tf: buktiBase64,
-                    status: "PENDING",
-                    waktu_lapor: serverTimestamp()
-                });
+    const btn = document.querySelector(`button[onclick='window.kirimLaporanSetoran()']`);
+    btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGOMPRES & MENGIRIM..."; btn.disabled = true;
 
-                window.showToast("✅ Laporan setoran berhasil dikirim ke Master Pusat!");
-                document.getElementById('inpLaporSetoran').value = "";
-                if(fileInput) fileInput.value = "";
-                // Refresh tagihan agar langsung terpotong dan mencegah double kirim
-                if (typeof window.kalkulasiAkuntansiTim === "function") await window.kalkulasiAkuntansiTim();
-            } catch(e) {
-                console.error("ERROR KIRIM LAPORAN SETORAN:", e);
-                const detailErr = (e && (e.code || e.message)) ? (e.code || e.message) : "Koneksi terputus";
-                window.showToast("❌ Gagal mengirim laporan: " + detailErr);
-            }
-            btn.innerHTML = "<i class='fa-solid fa-check-double'></i> KIRIM LAPORAN KE MASTER"; btn.disabled = false;
-        };
+    try {
+        // 1. Simpan bukti foto ke koleksi khusus Bukti_Gambar
+        const buktiRefId = await window.simpanBuktiKeKoleksi(file, "SETORAN_TIM", 650, 0.6);
 
-		  
+        // 2. Simpan catatan setoran ringan ke Firestore
+        await addDoc(collection(db, "Laporan_Setoran"), {
+            username: myUsername || "TIM",
+            email: myEmail || "",
+            nominal: nominal,
+            bukti_tf: buktiRefId,
+            status: "PENDING",
+            waktu_lapor: serverTimestamp()
+        });
+
+        window.showToast("✅ Laporan setoran berhasil dikirim ke Master Pusat!");
+        document.getElementById('inpLaporSetoran').value = "";
+        if (fileInput) fileInput.value = "";
+        if (typeof window.kalkulasiAkuntansiTim === "function") await window.kalkulasiAkuntansiTim();
+    } catch (e) {
+        console.error("ERROR KIRIM LAPORAN SETORAN:", e);
+        const detailErr = (e && (e.code || e.message)) ? (e.code || e.message) : "Koneksi terputus";
+        window.showToast("❌ Gagal mengirim laporan: " + detailErr);
+    }
+    btn.innerHTML = "<i class='fa-solid fa-check-double'></i> KIRIM LAPORAN KE MASTER"; btn.disabled = false;
+};
+	  
 window.simpanBuktiMutasiGambar = async function(btn) {
     const modal = document.getElementById('modalRaporProfit');
     const targetElement = modal ? modal.querySelector('.modal-card') : null;
@@ -8200,8 +8218,21 @@ window.simpanBuktiMutasiGambar = async function(btn) {
 // PATCH KOMPATIBILITAS IPHONE / IOS SAFARI
 // ==========================================
 
-// 1. Preview Bukti TF via Modal Overlay (Anti Pop-up Blocker Safari)
-window.lihatGambarBukti = (urlData) => {
+// 1. Penyimpanan & Preview Bukti Foto via Koleksi Bukti_Gambar (Anti Pop-up Blocker Safari)
+window.cacheBuktiGambar = new Map();
+
+window.simpanBuktiKeKoleksi = async (file, tipe = "UMUM", maxWidth = 650, quality = 0.6) => {
+    const base64Data = await window.kompresGambarKeBase64(file, maxWidth, quality);
+    const buktiRef = await addDoc(collection(db, "Bukti_Gambar"), {
+        data: base64Data,
+        tipe: tipe,
+        uploader: myEmail || myUsername || "UNKNOWN",
+        created_at: serverTimestamp()
+    });
+    return "BUKTI_ID:" + buktiRef.id;
+};
+
+window.lihatGambarBukti = async (urlData) => {
     if (!urlData) return window.showToast("Bukti gambar tidak ditemukan!");
     let overlay = document.getElementById('modalPreviewBuktiCis');
     if (!overlay) {
@@ -8209,14 +8240,47 @@ window.lihatGambarBukti = (urlData) => {
         overlay.id = 'modalPreviewBuktiCis';
         overlay.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,23,0.95); z-index:99999999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px;';
         overlay.innerHTML = `
+            <div id="loadingPreviewBuktiCis" style="display:none; color:#00f2fe; font-size:0.9rem; font-weight:bold; margin-bottom:12px;"><i class="fa-solid fa-spinner fa-spin"></i> Memuat foto bukti...</div>
             <img id="imgPreviewBuktiCis" src="" style="max-width:95%; max-height:78vh; border-radius:10px; border:2px solid #00f2fe; object-fit:contain;"/>
             <button type="button" onclick="document.getElementById('modalPreviewBuktiCis').style.display='none'" style="margin-top:18px; padding:12px 28px; background:#ef4444; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:0.9rem; cursor:pointer;">TUTUP GAMBAR</button>
         `;
         document.body.appendChild(overlay);
     }
+
     const imgEl = document.getElementById('imgPreviewBuktiCis');
-    if (imgEl) imgEl.src = urlData;
+    const loadEl = document.getElementById('loadingPreviewBuktiCis');
     overlay.style.display = 'flex';
+
+    // Jika format baru ("BUKTI_ID:..."), ambil dari koleksi Bukti_Gambar (dengan cache memori)
+    if (typeof urlData === "string" && urlData.startsWith("BUKTI_ID:")) {
+        const buktiId = urlData.replace("BUKTI_ID:", "").trim();
+        if (window.cacheBuktiGambar.has(buktiId)) {
+            if (loadEl) loadEl.style.display = 'none';
+            if (imgEl) { imgEl.src = window.cacheBuktiGambar.get(buktiId); imgEl.style.display = 'block'; }
+            return;
+        }
+        if (imgEl) { imgEl.src = ""; imgEl.style.display = 'none'; }
+        if (loadEl) { loadEl.style.display = 'block'; loadEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memuat foto bukti...'; }
+
+        try {
+            const snapBukti = await getDoc(doc(db, "Bukti_Gambar", buktiId));
+            if (snapBukti.exists() && snapBukti.data().data) {
+                const imgSrc = snapBukti.data().data;
+                window.cacheBuktiGambar.set(buktiId, imgSrc);
+                if (loadEl) loadEl.style.display = 'none';
+                if (imgEl) { imgEl.src = imgSrc; imgEl.style.display = 'block'; }
+            } else {
+                if (loadEl) loadEl.innerHTML = '<span style="color:#ef4444;">Foto bukti tidak ditemukan di server.</span>';
+            }
+        } catch (e) {
+            if (loadEl) loadEl.innerHTML = '<span style="color:#ef4444;">Gagal memuat foto bukti. Coba lagi.</span>';
+        }
+        return;
+    }
+
+    // Format lama (Base64 langsung atau URL Storage lama)
+    if (loadEl) loadEl.style.display = 'none';
+    if (imgEl) { imgEl.src = urlData; imgEl.style.display = 'block'; }
 };
 
 // 2. Suara Notifikasi & Alarm Klaim via Web Audio API (Pengganti .ogg yang bisu di iOS)
