@@ -3390,6 +3390,7 @@
         myVrsc -= vrscToDeduct;
         if(myVrsc < 0) myVrsc = 0; // Proteksi agar tidak minus
 
+        pendingMiningVrsc = 0;
         await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc, saldo_rupiah: mySaldoRupiah });
         catatMutasi("IN", `Exchange Coins: VRSC to IDR`, targetRp);
         localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisSaldoRp", mySaldoRupiah);
@@ -5962,7 +5963,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                           return;
                       } else {
                         let sVrsc = Number(data.saldo_vrsc) || 0;
-                       myVrsc = sVrsc + pendingMiningVrsc; }
+                       myVrsc = sVrsc + pendingMiningVrsc;
                       }
                       window.sudahSinkronServer = true;
                   }
