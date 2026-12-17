@@ -3366,87 +3366,167 @@
         });
     };
 
-   window.tukarVrscKeRupiah = async () => {
+       window.tukarVrscKeRupiah = async () => {
         // --- LOGIKA KUNCI ---
         let mySafeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : expTime;
         if (isAccountLocked || (mySafeExp > 0 && Date.now() > mySafeExp)) {
             alert("Akses Exchange diblokir. Silakan order token aktivasi akun untuk melanjutkan!");
-            return false; 
+            return false;
         }
         // --------------------
+
+        const btn = document.getElementById('btnTukarVrsc');
+        if (!docId || (btn && btn.disabled)) return;
+        if (!vrscPriceRp || vrscPriceRp <= 0) {
+            window.showToast("Kurs VRSC belum siap, silakan coba lagi.");
+            return;
+        }
 
         let maxRp = Math.floor(myVrsc * vrscPriceRp);
         let inputEl = document.getElementById('inputNominalTukar');
-        let targetRp = parseInt(inputEl.value);
+        let targetRp = parseInt(inputEl.value, 10);
 
-        if(!targetRp || isNaN(targetRp)) { window.showToast("Masukkan nominal yang ingin ditukar!"); return; }
-        if(targetRp < 10000 || targetRp % 10000 !== 0) { window.showToast("Nominal harus kelipatan Rp 10.000!"); return; }
-        if(targetRp > maxRp) { window.showToast("Saldo koin VRSC Anda tidak mencukupi untuk nominal ini!"); return; }
+        if (!targetRp || isNaN(targetRp)) { window.showToast("Masukkan nominal yang ingin ditukar!"); return; }
+        if (targetRp < 10000 || targetRp % 10000 !== 0) { window.showToast("Nominal harus kelipatan Rp 10.000!"); return; }
+        if (targetRp > maxRp) { window.showToast("Saldo koin VRSC Anda tidak mencukupi untuk nominal ini!"); return; }
 
-        const btn = document.getElementById('btnTukarVrsc'); btn.disabled=true; btn.innerText="PROCESSING...";
-        
-        let vrscToDeduct = targetRp / vrscPriceRp;
-        mySaldoRupiah += targetRp; 
-        myVrsc -= vrscToDeduct;
-        if(myVrsc < 0) myVrsc = 0; // Proteksi agar tidak minus
+        btn.disabled = true;
+        btn.innerText = "PROCESSING...";
 
-        pendingMiningVrsc = 0;
-        await updateDoc(doc(db, "Akun_Publik", docId), { saldo_vrsc: myVrsc, saldo_rupiah: mySaldoRupiah });
-        catatMutasi("IN", `Exchange Coins: VRSC to IDR`, targetRp);
-        localStorage.setItem("cisVrsc", myVrsc); localStorage.setItem("cisSaldoRp", mySaldoRupiah);
-        
-        window.showToast("Exchange Successful!"); 
-        inputEl.value = ''; // Kosongkan input setelah sukses
-        updateUI();
-        btn.disabled=false; btn.innerHTML=`<i class='fa-solid fa-exchange-alt'></i> EXCHANGE COINS TO IDR`;
+        // Ambil & kurangi pendingMiningVrsc SEBELUM transaksi agar tidak double-count dengan interval 15 detik
+        const pendingDiambil = pendingMiningVrsc > 0 ? pendingMiningVrsc : 0;
+        pendingMiningVrsc -= pendingDiambil;
+
+        const vrscToDeduct = targetRp / vrscPriceRp;
+        const userRef = doc(db, "Akun_Publik", docId);
+        let hasilTx = null;
+
+        try {
+            await runTransaction(db, async (tx) => {
+                const userDoc = await tx.get(userRef);
+                if (!userDoc.exists()) throw "Akun tidak ditemukan!";
+
+                const uData = userDoc.data();
+                const saldoVrscServer = Number(uData.saldo_vrsc) || 0;
+                const saldoRpServer = Number(uData.saldo_rupiah) || 0;
+                const totalVrscTersedia = saldoVrscServer + pendingDiambil;
+
+                if (Math.floor(totalVrscTersedia * vrscPriceRp) < targetRp) {
+                    throw "Saldo koin VRSC di server tidak mencukupi untuk nominal ini!";
+                }
+
+                const vrscBaru = Math.max(0, totalVrscTersedia - vrscToDeduct);
+                const rpBaru = saldoRpServer + targetRp;
+
+                tx.update(userRef, {
+                    saldo_vrsc: vrscBaru,
+                    saldo_rupiah: rpBaru
+                });
+                tx.set(doc(collection(db, "Mutasi_Mining")), {
+                    email: myEmail,
+                    jenis: "IN",
+                    deskripsi: "Exchange Coins: VRSC to IDR",
+                    nominal: targetRp,
+                    timestamp_local: Date.now()
+                });
+
+                hasilTx = { vrscBaru, rpBaru };
+            });
+
+            myVrsc = hasilTx.vrscBaru + pendingMiningVrsc;
+            mySaldoRupiah = hasilTx.rpBaru;
+            localStorage.setItem("cisVrsc", myVrsc);
+            localStorage.setItem("cisSaldoRp", mySaldoRupiah);
+
+            window.showToast("Exchange Successful!");
+            inputEl.value = '';
+            updateUI();
+        } catch (e) {
+            // Kembalikan pendingMiningVrsc jika transaksi gagal agar hasil mining tidak hilang
+            pendingMiningVrsc += pendingDiambil;
+            window.showToast(typeof e === "string" ? e : "Gagal menukar saldo: " + (e.message || "Cek koneksi."));
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class='fa-solid fa-exchange-alt'></i> EXCHANGE COINS TO IDR`;
+        }
     };
 
-		  window.tukarVrscMasterKeRupiah = async () => {
+
+		      window.tukarVrscMasterKeRupiah = async () => {
         // --- LOGIKA KUNCI ---
         let mySafeExp = (expTime && expTime.seconds) ? expTime.seconds * 1000 : expTime;
         if (isAccountLocked || (mySafeExp > 0 && Date.now() > mySafeExp)) {
             alert("Akses Exchange diblokir. Silakan order token aktivasi akun untuk melanjutkan!");
-            return false; 
+            return false;
         }
         // --------------------
 
+        const btn = document.getElementById('btnTukarVrscMaster');
+        if (!docId || (btn && btn.disabled)) return;
+        if (!vrscPriceRp || vrscPriceRp <= 0) {
+            window.showToast("Kurs VRSC belum siap, silakan coba lagi.");
+            return;
+        }
+
         let maxRp = Math.floor((myVrscMaster || 0) * vrscPriceRp);
         let inputEl = document.getElementById('inpTukarVrscMaster');
-        let targetRp = parseInt(inputEl.value);
+        let targetRp = parseInt(inputEl.value, 10);
 
-        if(!targetRp || isNaN(targetRp)) { window.showToast("Masukkan nominal yang ingin ditukar!"); return; }
-        if(targetRp < 10000 || targetRp % 10000 !== 0) { window.showToast("Nominal harus kelipatan Rp 10.000!"); return; }
-        if(targetRp > maxRp) { window.showToast("Saldo VRSC Master Anda tidak mencukupi untuk nominal ini!"); return; }
+        if (!targetRp || isNaN(targetRp)) { window.showToast("Masukkan nominal yang ingin ditukar!"); return; }
+        if (targetRp < 10000 || targetRp % 10000 !== 0) { window.showToast("Nominal harus kelipatan Rp 10.000!"); return; }
+        if (targetRp > maxRp) { window.showToast("Saldo VRSC Master Anda tidak mencukupi untuk nominal ini!"); return; }
 
-        const btn = document.getElementById('btnTukarVrscMaster'); 
-        btn.disabled = true; 
+        btn.disabled = true;
         btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> PROSES...";
-        
-        let vrscToDeduct = targetRp / vrscPriceRp;
-        myRupiahMaster += targetRp; 
-        myVrscMaster -= vrscToDeduct;
-        if(myVrscMaster < 0) myVrscMaster = 0; // Proteksi agar tidak minus
+
+        const vrscToDeduct = targetRp / vrscPriceRp;
+        const userRef = doc(db, "Akun_Publik", docId);
+        let hasilTx = null;
 
         try {
-            await updateDoc(doc(db, "Akun_Publik", docId), { 
-                saldo_vrsc_master: myVrscMaster, 
-                saldo_rupiah_master: myRupiahMaster 
+            await runTransaction(db, async (tx) => {
+                const userDoc = await tx.get(userRef);
+                if (!userDoc.exists()) throw "Akun tidak ditemukan!";
+
+                const uData = userDoc.data();
+                const vrscMasterServer = Number(uData.saldo_vrsc_master) || 0;
+                const rpMasterServer = Number(uData.saldo_rupiah_master) || 0;
+
+                if (Math.floor(vrscMasterServer * vrscPriceRp) < targetRp) {
+                    throw "Saldo VRSC Master di server tidak mencukupi untuk nominal ini!";
+                }
+
+                const vrscMasterBaru = Math.max(0, vrscMasterServer - vrscToDeduct);
+                const rpMasterBaru = rpMasterServer + targetRp;
+
+                tx.update(userRef, {
+                    saldo_vrsc_master: vrscMasterBaru,
+                    saldo_rupiah_master: rpMasterBaru
+                });
+                tx.set(doc(collection(db, "Mutasi_Mining")), {
+                    email: myEmail,
+                    jenis: "IN",
+                    deskripsi: "Exchange Likuiditas Pusat: VRSC to IDR Master",
+                    nominal: targetRp,
+                    timestamp_local: Date.now()
+                });
+
+                hasilTx = { vrscMasterBaru, rpMasterBaru };
             });
-            
-            catatMutasi("IN", `Exchange Likuiditas Pusat: VRSC to IDR Master`, targetRp);
-            
-            window.showToast("Exchange Master Sukses!"); 
-            inputEl.value = ''; 
-            updateUI(); 
-            
-            
-        } catch(e) {
-            window.showToast("Gagal menukar saldo: " + e.message);
+
+            myVrscMaster = hasilTx.vrscMasterBaru;
+            myRupiahMaster = hasilTx.rpMasterBaru;
+            window.showToast("Exchange Master Sukses!");
+            inputEl.value = '';
+            updateUI();
+        } catch (e) {
+            window.showToast(typeof e === "string" ? e : "Gagal menukar saldo: " + (e.message || "Cek koneksi."));
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class='fa-solid fa-exchange-alt'></i> TUKAR KE IDR MASTER`;
         }
-        
-        btn.disabled = false; 
-        btn.innerHTML = `<i class='fa-solid fa-exchange-alt'></i> TUKAR`;
     };
+
 
 		  
 
@@ -3937,149 +4017,231 @@
         btn.disabled = false; btn.innerHTML = "<i class='fa-solid fa-fire'></i> USE TOKEN NOW";
     });
 
-    wdBtnReal.addEventListener('click', async () => {
-        const jenisToken = document.getElementById('jenisTokenWd').value; 
-        const targetUser = document.getElementById('targetUserWd').value.trim(); 
-        const targetRp = Number(document.getElementById('inputWithdraw').value); 
+        wdBtnReal.addEventListener('click', async () => {
         const btn = document.getElementById('btnWithdraw');
-        
-        if(!targetUser) { msg('msgWithdraw', "Target username required!", "error"); return; }
-        if(targetUser === myUsername) { msg('msgWithdraw', "Swap ke akun sendiri dilarang! Gunakan username lain.", "error"); return; }
-		// ==========================================
-        // RADAR PENGAMAN SWAP (GLOBAL)
-        // ==========================================
-        let emailTarget = myEmail;
-        if (targetUser !== myUsername) {
-            btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Memeriksa Target...";
-            const targetSnap = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", targetUser)));
-            if (targetSnap.empty) {
-                msg('msgWithdraw', "Username tujuan tidak ditemukan!", "error");
-                btn.disabled = false; btn.innerText = "PROCESS SWAP"; return;
-            }
+        if (!docId || (btn && btn.disabled)) return;
 
-            let tData = targetSnap.docs[0].data();
-            let wktExpiredTarget = tData.expired_at ? (tData.expired_at.seconds ? tData.expired_at.seconds * 1000 : tData.expired_at) : 0;
+        const jenisToken = document.getElementById('jenisTokenWd').value;
+        const targetUser = document.getElementById('targetUserWd').value.trim().toUpperCase();
+        const targetRp = Number(document.getElementById('inputWithdraw').value);
 
-            // Cek apakah akun tujuan sedang mati (Expired) atau 0 (Belum Aktif)
-            if (wktExpiredTarget === 0 || wktExpiredTarget < Date.now()) {
-                msg('msgWithdraw', `Akun ${targetUser} expire / tidak aktif!`, "error");
-                btn.disabled = false; btn.innerText = "PROCESS SWAP"; return;
-            }
-            emailTarget = tData.email;
-        }
-        // ==========================================
-        if(targetRp < 10000 || targetRp % 10000 !== 0) { msg('msgWithdraw', "Invalid nominal option!", "error"); return; }
-        
+        if (!jenisToken) { msg('msgWithdraw', "Pilih jenis token terlebih dahulu!", "error"); return; }
+        if (!targetUser) { msg('msgWithdraw', "Target username required!", "error"); return; }
+        if (targetUser === myUsername) { msg('msgWithdraw', "Swap ke akun sendiri dilarang! Gunakan username lain.", "error"); return; }
+        if (!targetRp || targetRp < 10000 || targetRp % 10000 !== 0) { msg('msgWithdraw', "Invalid nominal option!", "error"); return; }
+
         let sDanaWd = document.getElementById('sumberDanaWd');
         let sumberDana = (sDanaWd && sDanaWd.style.display !== 'none') ? sDanaWd.value : 'PRIBADI';
 
-        if(sumberDana === 'PRIBADI' && mySaldoRupiah < targetRp) { msg('msgWithdraw', `Saldo IDR Pribadi Anda Tidak Cukup!`, "error"); return; }
-        if(sumberDana === 'MASTER' && myRupiahMaster < targetRp) { msg('msgWithdraw', `Saldo IDR Brankas Master Tidak Cukup!`, "error"); return; }
-        
-        btn.disabled = true; btn.innerText = "SENDING REQUEST...";
+        if (sumberDana === 'PRIBADI' && mySaldoRupiah < targetRp) { msg('msgWithdraw', "Saldo IDR Pribadi Anda Tidak Cukup!", "error"); return; }
+        if (sumberDana === 'MASTER' && myRupiahMaster < targetRp) { msg('msgWithdraw', "Saldo IDR Brankas Master Tidak Cukup!", "error"); return; }
+
+        // Kunci tombol SEBELUM request pertama (anti double-click)
+        btn.disabled = true;
+        btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Memeriksa Target...";
+
         try {
+            // 1. Cari dokumen akun tujuan
+            const targetSnap = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", targetUser)));
+            if (targetSnap.empty) throw "Username tujuan tidak ditemukan!";
+            const targetDocRef = doc(db, "Akun_Publik", targetSnap.docs[0].id);
+            const emailTarget = targetSnap.docs[0].data().email;
+
+            btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> SENDING REQUEST...";
+
+            // 2. Cek apakah masih ada pengajuan WD PENDING
             const snapPending = await getDocs(query(collection(db, "Request_Withdraw"), where("email_pemohon", "==", myEmail), where("status", "==", "PENDING")));
-            if (!snapPending.empty) { msg('msgWithdraw', "DENIED: You still have a pending withdrawal request.", "error"); btn.disabled = false; btn.innerText = "PROCESS WITHDRAWAL"; return; }
+            if (!snapPending.empty) throw "DENIED: You still have a pending withdrawal request.";
 
-            // Potong Saldo IDR Sesuai Sumber Dana
-            if (sumberDana === 'MASTER') {
-                myRupiahMaster -= targetRp;
-                await updateDoc(doc(db, "Akun_Publik", docId), { saldo_rupiah_master: myRupiahMaster });
-            } else {
-                mySaldoRupiah -= targetRp; 
-                localStorage.setItem("cisSaldoRp", mySaldoRupiah);
-                await updateDoc(doc(db, "Akun_Publik", docId), { saldo_rupiah: mySaldoRupiah });
-            }
-            updateUI(); 
-
-            // Cek Status Saklar Auto WD dari Master
+            // 3. Cek saklar Auto WD & skema bagi hasil Master (jika sumber dana MASTER)
             const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "AUTO_WD")));
-            let isAutoWD = false;
-            if(!confSnap.empty) isAutoWD = confSnap.docs[0].data().is_active;
+            let isAutoWD = !confSnap.empty && confSnap.docs[0].data().is_active === true;
 
+            let snapshotMitra = {};
+            if (isAutoWD && sumberDana === "MASTER" && typeof window.hitungBagiHasilMitra === "function") {
+                let cfgBonus = { mode_bertingkat: false, persen_tim: 30 };
+                try {
+                    const cSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "TEAM_BONUS")));
+                    if (!cSnap.empty) cfgBonus = cSnap.docs[0].data();
+                } catch (e) {}
+                const hasilBagi = window.hitungBagiHasilMitra(targetRp, jenisToken, cfgBonus);
+                snapshotMitra = {
+                    persen_mitra: hasilBagi.persenMitra,
+                    hak_mitra_rp: hasilBagi.hakMitra,
+                    wajib_setor_rp: hasilBagi.wajibSetor
+                };
+            }
+
+            // Siapkan kode token untuk mode Auto WD
+            let tk = '';
             if (isAutoWD) {
-        // LOGIKA AUTO WD (Langsung Cetak Token)
-        let t = ''; const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; for(let j = 0; j < 16; j++) t += chars.charAt(Math.floor(Math.random() * chars.length)); let tk = `${t.slice(0,4)}-${t.slice(4,8)}-${t.slice(8,12)}-${t.slice(12,16)}`;
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let rawTk = '';
+                for (let j = 0; j < 16; j++) rawTk += chars.charAt(Math.floor(Math.random() * chars.length));
+                tk = `${rawTk.slice(0, 4)}-${rawTk.slice(4, 8)}-${rawTk.slice(8, 12)}-${rawTk.slice(12, 16)}`;
+            }
 
-        // 1. Simpan Token Baru
-        await addDoc(collection(db, "Database_Token"), { kode_token: tk, nominal_rupiah: targetRp, durasi_hari: 30, status: "AKTIF", distribusi_ke: jenisToken, pemilik: emailTarget, pemilik_username: targetUser, pengirim: myUsername, pembuat: "Sistem Auto", dibuat_pada: serverTimestamp(), dipakai_oleh: null });
+            // 4. Eksekusi atomik: cek saldo server, potong saldo, cetak token, & catat mutasi
+            const userRef = doc(db, "Akun_Publik", docId);
+            const nowTs = Date.now();
+            let saldoSetelahTx = 0;
 
-        // 2. Simpan Riwayat Request (Langsung DISETUJUI)
-        let snapshotMitra = {};
-        if (sumberDana === "MASTER" && typeof window.hitungBagiHasilMitra === "function") {
-            let cfgBonus = { mode_bertingkat: false, persen_tim: 30 };
-            try {
-                const cSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "TEAM_BONUS")));
-                if (!cSnap.empty) cfgBonus = cSnap.docs[0].data();
-            } catch (e) {}
-            const hasilBagi = window.hitungBagiHasilMitra(targetRp, jenisToken, cfgBonus);
-            snapshotMitra = {
-                persen_mitra: hasilBagi.persenMitra,
-                hak_mitra_rp: hasilBagi.hakMitra,
-                wajib_setor_rp: hasilBagi.wajibSetor
-            };
-        }
-        await addDoc(collection(db, "Request_Withdraw"), { email_pemohon: myEmail, username_pemohon: myUsername, doc_id_pemohon: docId, nominal_rupiah: targetRp, distribusi_ke: jenisToken, target_username: targetUser, status: "DISETUJUI", waktu_request: serverTimestamp(), sumber_dana: sumberDana, ...snapshotMitra });
-                
-                // 3. Catat di Buku Kas Pusat
-                await addDoc(collection(db, "Mutasi_Pusat"), { jenis: "OUT", nominal: targetRp, deskripsi: `Auto WD (Token ${jenisToken}) dari ${myUsername}`, waktu: serverTimestamp() });
+            await runTransaction(db, async (tx) => {
+                const userDoc = await tx.get(userRef);
+                const targetDoc = await tx.get(targetDocRef);
 
-                catatMutasi("OUT", `? WD Otomatis: Token ${jenisToken}`, targetRp);
+                if (!userDoc.exists()) throw "Akun pengirim tidak ditemukan!";
+                if (!targetDoc.exists()) throw "Username tujuan tidak ditemukan!";
 
-                // NOTIFIKASI & MUTASI KE PENERIMA: Jika targetnya adalah teman (bukan diri sendiri)
-                if (targetUser !== myUsername && emailTarget !== myEmail) {
-                    // 1. Kirim Notifikasi Pop-up ke Layar Penerima
-                    await addDoc(collection(db, "Notifikasi_Personal"), { 
-                        email: emailTarget, 
-                        pesan: `📥 TRANSFER TOKEN MASUK! User ${myUsername} berhasil mengirimkan Token ${jenisToken} senilai Rp ${targetRp.toLocaleString('id-ID')} kepada Anda. Silakan cek di menu My Token Stock!`, 
-                        timestamp_local: Date.now() 
+                const tData = targetDoc.data();
+                const wktExpiredTarget = tData.expired_at ? (tData.expired_at.seconds ? tData.expired_at.seconds * 1000 : tData.expired_at) : 0;
+                if (wktExpiredTarget === 0 || wktExpiredTarget < Date.now()) {
+                    throw `Akun ${targetUser} expire / tidak aktif!`;
+                }
+
+                const uData = userDoc.data();
+                const saldoServer = sumberDana === 'MASTER'
+                    ? (Number(uData.saldo_rupiah_master) || 0)
+                    : (Number(uData.saldo_rupiah) || 0);
+
+                if (saldoServer < targetRp) {
+                    throw sumberDana === 'MASTER'
+                        ? "Saldo IDR Brankas Master di server tidak cukup!"
+                        : "Saldo IDR Pribadi di server tidak cukup!";
+                }
+
+                const saldoBaru = saldoServer - targetRp;
+                if (sumberDana === 'MASTER') {
+                    tx.update(userRef, { saldo_rupiah_master: saldoBaru });
+                } else {
+                    tx.update(userRef, { saldo_rupiah: saldoBaru });
+                }
+
+                if (isAutoWD) {
+                    tx.set(doc(collection(db, "Database_Token")), {
+                        kode_token: tk,
+                        nominal_rupiah: targetRp,
+                        durasi_hari: 30,
+                        status: "AKTIF",
+                        distribusi_ke: jenisToken,
+                        pemilik: emailTarget,
+                        pemilik_username: targetUser,
+                        pengirim: myUsername,
+                        pembuat: "Sistem Auto",
+                        dibuat_pada: serverTimestamp(),
+                        dipakai_oleh: null
                     });
-                    
-                    // 2. Catat Pemasukan (IN) di Buku Riwayat Transaksi Penerima
-                    await addDoc(collection(db, "Mutasi_Mining"), {
-                        email: emailTarget,
-                        jenis: "IN",
-                        deskripsi: `?? Terima Swap Token ${jenisToken} dari ${myUsername}`,
+
+                    tx.set(doc(collection(db, "Request_Withdraw")), {
+                        email_pemohon: myEmail,
+                        username_pemohon: myUsername,
+                        doc_id_pemohon: docId,
+                        nominal_rupiah: targetRp,
+                        distribusi_ke: jenisToken,
+                        target_username: targetUser,
+                        status: "DISETUJUI",
+                        waktu_request: serverTimestamp(),
+                        sumber_dana: sumberDana,
+                        ...snapshotMitra
+                    });
+
+                    tx.set(doc(collection(db, "Mutasi_Pusat")), {
+                        jenis: "OUT",
                         nominal: targetRp,
-                        timestamp_local: Date.now()
+                        deskripsi: `Auto WD (Token ${jenisToken}) dari ${myUsername}`,
+                        waktu: serverTimestamp()
+                    });
+
+                    tx.set(doc(collection(db, "Mutasi_Mining")), {
+                        email: myEmail,
+                        jenis: "OUT",
+                        deskripsi: `WD Otomatis: Token ${jenisToken}`,
+                        nominal: targetRp,
+                        timestamp_local: nowTs
+                    });
+
+                    if (targetUser !== myUsername && emailTarget !== myEmail) {
+                        tx.set(doc(collection(db, "Notifikasi_Personal")), {
+                            email: emailTarget,
+                            pesan: `📥 TRANSFER TOKEN MASUK! User ${myUsername} berhasil mengirimkan Token ${jenisToken} senilai Rp ${targetRp.toLocaleString('id-ID')} kepada Anda. Silakan cek di menu My Token Stock!`,
+                            timestamp_local: nowTs
+                        });
+                        tx.set(doc(collection(db, "Mutasi_Mining")), {
+                            email: emailTarget,
+                            jenis: "IN",
+                            deskripsi: `Terima Swap Token ${jenisToken} dari ${myUsername}`,
+                            nominal: targetRp,
+                            timestamp_local: nowTs
+                        });
+                    }
+
+                    tx.set(doc(collection(db, "Notifikasi_Personal")), {
+                        email: myEmail,
+                        pesan: `✅ SWAP BERHASIL! Saldo Rp ${targetRp.toLocaleString('id-ID')} telah diproses menjadi Token ${jenisToken} untuk target: ${targetUser}.`,
+                        timestamp_local: nowTs
+                    });
+                } else {
+                    tx.set(doc(collection(db, "Request_Withdraw")), {
+                        email_pemohon: myEmail,
+                        username_pemohon: myUsername,
+                        doc_id_pemohon: docId,
+                        nominal_rupiah: targetRp,
+                        distribusi_ke: jenisToken,
+                        target_username: targetUser,
+                        target_wa: "",
+                        status: "PENDING",
+                        waktu_request: serverTimestamp(),
+                        sumber_dana: sumberDana
+                    });
+
+                    tx.set(doc(collection(db, "Mutasi_Mining")), {
+                        email: myEmail,
+                        jenis: "OUT",
+                        deskripsi: `Pengajuan WD: Token ${jenisToken}`,
+                        nominal: targetRp,
+                        timestamp_local: nowTs
+                    });
+
+                    tx.set(doc(collection(db, "Notifikasi_Personal")), {
+                        email: myEmail,
+                        pesan: `⏳ SWAP TERTUNDA! Pengajuan Token ${jenisToken} senilai Rp ${targetRp.toLocaleString('id-ID')} sedang dalam antrean Pusat.`,
+                        timestamp_local: nowTs
                     });
                 }
 
-                // ----------------------------------------------------
-                // TAMBAHAN: NOTIFIKASI LONCENG UNTUK PENGIRIM (OTOMATIS)
-                // ----------------------------------------------------
-                await addDoc(collection(db, "Notifikasi_Personal"), { 
-                    email: myEmail, 
-                    pesan: `✅ SWAP BERHASIL! Saldo Rp ${targetRp.toLocaleString('id-ID')} telah diproses menjadi Token ${jenisToken} untuk target: ${targetUser}.`, 
-                    timestamp_local: Date.now() 
-                });
+                saldoSetelahTx = saldoBaru;
+            });
 
-                alert("? WITHDRAW OTOMATIS BERHASIL!\n\nSistem Auto-WD aktif. Token telah dicetak otomatis dan masuk ke menu 'My Token Stock'.");
+            if (sumberDana === 'MASTER') {
+                myRupiahMaster = saldoSetelahTx;
+            } else {
+                mySaldoRupiah = saldoSetelahTx;
+                localStorage.setItem("cisSaldoRp", mySaldoRupiah);
+            }
+            updateUI();
+            document.getElementById('pinWithdrawInline').value = '';
+
+            if (isAutoWD) {
+                alert("✅ WITHDRAW OTOMATIS BERHASIL!\n\nSistem Auto-WD aktif. Token telah dicetak otomatis dan masuk ke menu 'My Token Stock'.");
                 msg('msgWithdraw', "Withdrawal Auto-Approved.", "ok");
             } else {
-                // LOGIKA WD MANUAL (Menunggu Antrean Master)
-                await addDoc(collection(db, "Request_Withdraw"), { email_pemohon: myEmail, username_pemohon: myUsername, doc_id_pemohon: docId, nominal_rupiah: targetRp, distribusi_ke: jenisToken, target_username: targetUser, target_wa: "", status: "PENDING", waktu_request: serverTimestamp(), sumber_dana: sumberDana });
-                
-                catatMutasi("OUT", `? Pengajuan WD: Token ${jenisToken}`, targetRp);
-
-                // ----------------------------------------------------
-                // TAMBAHAN: NOTIFIKASI LONCENG UNTUK PENGIRIM (MANUAL)
-                // ----------------------------------------------------
-                await addDoc(collection(db, "Notifikasi_Personal"), { 
-                    email: myEmail, 
-                    pesan: `⏳ SWAP TERTUNDA! Pengajuan Token ${jenisToken} senilai Rp ${targetRp.toLocaleString('id-ID')} sedang dalam antrean Pusat.`, 
-                    timestamp_local: Date.now() 
-                });
-
-                alert("? PENGAJUAN WITHDRAW BERHASIL!\n\nSistem sedang memproses permintaan Anda.\nHarap menunggu persetujuan Admin maksimal 1x24 Jam.");
-                msg('msgWithdraw', "Request Sent to Central.", "ok"); 
+                alert("⏳ PENGAJUAN WITHDRAW BERHASIL!\n\nSistem sedang memproses permintaan Anda.\nHarap menunggu persetujuan Admin maksimal 1x24 Jam.");
+                msg('msgWithdraw', "Request Sent to Central.", "ok");
             }
 
-            setTimeout(() => { const msgBox = document.getElementById('msgWithdraw'); if(msgBox) msgBox.style.display = 'none'; window.closeWalletModal('modalWithdraw'); document.getElementById('pinWithdrawInline').value = ''; }, 3000);
-            
-        } catch(e) { msg('msgWithdraw', "Failed to Process Withdrawal", "error"); }
-        btn.disabled = false; btn.innerText = "PROCESS WITHDRAWAL";
+            setTimeout(() => {
+                const msgBox = document.getElementById('msgWithdraw');
+                if (msgBox) msgBox.style.display = 'none';
+                window.closeWalletModal('modalWithdraw');
+            }, 3000);
+        } catch (e) {
+            msg('msgWithdraw', typeof e === "string" ? e : "Failed to Process Withdrawal", "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "PROCESS SWAP";
+        }
     });
+
 
     window.bukaTransfer = (id, kode, nom) => { document.getElementById('inpTokenIdTransfer').value = id; document.getElementById('inpTokenCodeTransfer').value = kode; document.getElementById('inpTokenNominalTransfer').value = nom; document.getElementById('lblTokenTransfer').innerText = "Rp " + nom.toLocaleString('en-US'); document.getElementById('formTransferToken').style.display = 'block'; document.getElementById('inpTargetUser').focus(); };
     window.batalTransfer = () => { document.getElementById('formTransferToken').style.display = 'none'; document.getElementById('inpTargetUser').value = ''; document.getElementById('msgTransfer').style.display = 'none'; };
