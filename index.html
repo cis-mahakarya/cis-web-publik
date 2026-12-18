@@ -3801,54 +3801,136 @@
     // --- END ---
 
 
-		// --- START: LOGIKA RIWAYAT PPOB PUBLIK ---
+		    // --- START: LOGIKA RIWAYAT PPOB PUBLIK (DENGAN LIHAT & UNDUH STRUK) ---
+    window._riwayatPpobCache = {};
+
+    window.bukaStrukPpobById = (trxId) => {
+        const trx = window._riwayatPpobCache[trxId];
+        if (!trx || !trx.bukti_struk) return window.showToast("Struk belum tersedia.");
+        window.lihatGambarBukti(trx.bukti_struk);
+    };
+
+    window.unduhStrukPpobById = async (trxId, btnEl) => {
+        const trx = window._riwayatPpobCache[trxId];
+        if (!trx || !trx.bukti_struk) return window.showToast("Struk belum tersedia.");
+
+        const oriHtml = btnEl ? btnEl.innerHTML : "";
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> Mengunduh...";
+        }
+
+        try {
+            let imgSrc = trx.bukti_struk;
+            if (typeof imgSrc === "string" && imgSrc.startsWith("BUKTI_ID:")) {
+                const buktiId = imgSrc.replace("BUKTI_ID:", "").trim();
+                if (!window.cacheBuktiGambar) window.cacheBuktiGambar = new Map();
+                if (window.cacheBuktiGambar.has(buktiId)) {
+                    imgSrc = window.cacheBuktiGambar.get(buktiId);
+                } else {
+                    const snapBukti = await getDoc(doc(db, "Bukti_Gambar", buktiId));
+                    if (!snapBukti.exists() || !snapBukti.data().data) {
+                        throw new Error("File struk tidak ditemukan di server.");
+                    }
+                    imgSrc = snapBukti.data().data;
+                    window.cacheBuktiGambar.set(buktiId, imgSrc);
+                }
+            }
+
+            const amanJenis = String(trx.jenis || "PPOB").replace(/[^A-Z0-9_-]/gi, "");
+            const link = document.createElement("a");
+            link.href = imgSrc;
+            link.download = `STRUK_${amanJenis}_${trxId.slice(0, 6).toUpperCase()}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.showToast("Struk berhasil diunduh!");
+        } catch (e) {
+            window.showToast("Gagal mengunduh struk: " + (e.message || "Coba lagi."));
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.innerHTML = oriHtml;
+            }
+        }
+    };
+
+    window.komplainPPOBById = (trxId) => {
+        const trx = window._riwayatPpobCache[trxId];
+        if (!trx) return;
+        window.komplainPPOB(trxId, trx.jenis || "-", trx.nominal || "-", trx.target || trx.tujuan || "-");
+    };
+
     window.openRiwayatPpob = async () => {
         window.closeWalletModal('modalPPOB'); // Tutup modal beli
         document.getElementById('modalRiwayatPPOB').style.display = 'flex';
         const listEl = document.getElementById('listRiwayatPpob');
         listEl.innerHTML = "<div style='text-align:center; color:#94a3b8;'><i class='fa-solid fa-spinner fa-spin'></i> Memuat data...</div>";
-        
+
         try {
             const snap = await getDocs(query(collection(db, "Transaksi_PPOB"), where("email", "==", myEmail)));
             let dataArr = [];
-            snap.forEach(d => dataArr.push({ id: d.id, ...d.data() }));
-            dataArr.sort((a,b) => (b.waktu?.seconds || 0) - (a.waktu?.seconds || 0)); // Urutkan terbaru di atas
-            
+            window._riwayatPpobCache = {};
+            snap.forEach(d => {
+                const item = { id: d.id, ...d.data() };
+                window._riwayatPpobCache[d.id] = item;
+                dataArr.push(item);
+            });
+            dataArr.sort((a, b) => (b.waktu?.seconds || 0) - (a.waktu?.seconds || 0)); // Urutkan terbaru di atas
+
             let html = "";
             dataArr.forEach(x => {
                 let wkt = x.waktu ? new Date(x.waktu.seconds * 1000).toLocaleString('id-ID') : '-';
-                let sttColor = x.status === "SUKSES" ? "#2ecc71" : (x.status === "PENDING" ? "#f59e0b" : "#ef4444");
+                let sttUpper = String(x.status || "PENDING").toUpperCase();
+                let sttColor = sttUpper === "SUKSES" ? "#2ecc71" : (sttUpper === "PENDING" ? "#f59e0b" : (sttUpper === "MENUNGGU_ACC" ? "#a855f7" : "#ef4444"));
                 let snText = x.sn || "Menunggu Diproses Pusat...";
-                
-                // Munculkan tombol komplain jika belum ditolak
+                let nominalLabel = typeof x.nominal === "number" ? x.nominal.toLocaleString('id-ID') : String(x.nominal || '-');
+                let hargaRp = Number(x.harga_bayar || x.harga_jual || 0);
+
+                // Tombol Lihat & Unduh Struk jika admin sudah melampirkan gambar struk
+                let btnStrukHtml = "";
+                if (x.bukti_struk) {
+                    btnStrukHtml = `
+                    <div style='display:flex; gap:8px; margin-top:10px;'>
+                        <button type='button' onclick='window.bukaStrukPpobById("${x.id}")' style='flex:1; background:#0284c7; border:none; color:#fff; padding:7px 10px; border-radius:6px; font-size:0.72rem; font-weight:bold; cursor:pointer;'><i class='fa-solid fa-receipt'></i> Lihat Struk</button>
+                        <button type='button' onclick='window.unduhStrukPpobById("${x.id}", this)' style='flex:1; background:#10b981; border:none; color:#fff; padding:7px 10px; border-radius:6px; font-size:0.72rem; font-weight:bold; cursor:pointer;'><i class='fa-solid fa-download'></i> Unduh Struk</button>
+                    </div>`;
+                }
+
+                // Munculkan tombol komplain jika status belum GAGAL
                 let btnKomplain = "";
-                if(x.status === "PENDING" || x.status === "SUKSES") {
-                    btnKomplain = `<button onclick='window.komplainPPOB("${x.id}", "${x.jenis}", "${x.nominal}", "${x.target}")' style='background:rgba(239, 68, 68, 0.1); border:1px solid #ef4444; color:#ef4444; padding:5px 10px; border-radius:5px; font-size:0.7rem; cursor:pointer; margin-top:10px;'><i class='fa-solid fa-headset'></i> Lapor Kendala Pesanan</button>`;
+                if (sttUpper === "PENDING" || sttUpper === "MENUNGGU_ACC" || sttUpper === "SUKSES") {
+                    btnKomplain = `<button type='button' onclick='window.komplainPPOBById("${x.id}")' style='width:100%; background:rgba(239, 68, 68, 0.1); border:1px solid #ef4444; color:#ef4444; padding:6px 10px; border-radius:6px; font-size:0.7rem; cursor:pointer; margin-top:8px;'><i class='fa-solid fa-headset'></i> Lapor Kendala Pesanan</button>`;
                 }
 
                 html += `
                 <div style='background:#0b0f19; border:1px solid #334155; padding:15px; border-radius:8px; margin-bottom:10px;'>
                     <div style='display:flex; justify-content:space-between; margin-bottom:5px;'>
-                        <b style='color:#38bdf8;'>${x.jenis} - ${x.nominal.toLocaleString('id-ID')}</b>
+                        <b style='color:#38bdf8;'>${x.jenis} - ${nominalLabel}</b>
                         <span style='font-size:0.7rem; color:#94a3b8;'>${wkt}</span>
                     </div>
-                    <div style='font-size:0.8rem; color:#cbd5e1; margin-bottom:5px;'>Tujuan: <b style='color:#fbbf24;'>${x.target}</b></div>
-                    <div style='font-size:0.8rem; margin-bottom:5px;'>Status: <b style='color:${sttColor};'>${x.status}</b></div>
-                    <div style='background:rgba(255,255,255,0.05); padding:8px; border-radius:5px; font-size:0.75rem; color:#e2e8f0; line-height:1.4;'>SN/Token:<br/><b style='color:#2ecc71; font-family:monospace; font-size:0.85rem;'>${snText}</b></div>
+                    <div style='font-size:0.8rem; color:#cbd5e1; margin-bottom:4px;'>Tujuan: <b style='color:#fbbf24;'>${x.target || x.tujuan || '-'}</b></div>
+                    <div style='display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:6px;'>
+                        <span>Status: <b style='color:${sttColor};'>${sttUpper}</b></span>
+                        <b style='color:#4ade80;'>Rp ${hargaRp.toLocaleString('id-ID')}</b>
+                    </div>
+                    <div style='background:rgba(255,255,255,0.05); padding:8px; border-radius:5px; font-size:0.75rem; color:#e2e8f0; line-height:1.4;'>SN/Keterangan:<br/><b style='color:#2ecc71; font-family:monospace; font-size:0.85rem; word-break:break-word;'>${snText}</b></div>
+                    ${btnStrukHtml}
                     ${btnKomplain}
                 </div>`;
             });
-            
+
             listEl.innerHTML = html === "" ? "<div style='text-align:center; color:#94a3b8;'>Belum ada transaksi PPOB.</div>" : html;
-        } catch(e) {
+        } catch (e) {
             listEl.innerHTML = "<div style='text-align:center; color:#ef4444;'>Gagal memuat riwayat.</div>";
         }
     };
 
     window.komplainPPOB = async (id, jenis, nominal, target) => {
         let keluhan = prompt("Jelaskan kendala transaksi Anda:\n(Contoh: Pulsa belum masuk / Token salah)");
-        if(!keluhan || keluhan.trim() === "") return;
-        
+        if (!keluhan || keluhan.trim() === "") return;
+
         try {
             let formatPesan = `[KOMPLAIN PPOB - ID: ${id}]\nJenis: ${jenis} ${nominal}\nTujuan: ${target}\nKeluhan: ${keluhan}`;
             await addDoc(collection(db, "Pesan_Bantuan"), {
@@ -3859,12 +3941,12 @@
                 created_at: serverTimestamp()
             });
             window.showToast("Keluhan berhasil dikirim ke Admin Pusat!");
-        } catch(e) {
+        } catch (e) {
             alert("Gagal mengirim komplain. Cek koneksi Anda.");
         }
     };
     // --- END ---
-		  
+	  
     window.loadPaketMiningUser = async () => {
         const select = document.getElementById('pilihPaketHash'); const snap = await getDocs(query(collection(db, "Config_Mining"), orderBy("nominal", "asc"))); let html = "<option value=''>-- Select Speed Package --</option>";
         snap.forEach(d => { let p = d.data(); html += `<option value='${p.nominal}|${p.speed}|${p.durasi_hari}'>Engine Rp ${p.nominal.toLocaleString('en-US')} (${formatKripto(p.speed)} V/s | ${p.durasi_hari} Days)</option>`; });
