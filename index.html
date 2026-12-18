@@ -3515,11 +3515,131 @@
             return;
         }
 
+                // --- MULAI: PENGELOMPOKAN PROVIDER KHUSUS E-WALLET (OPSI 2) ---
+        const getWrapProvider = () => {
+            let wrap = document.getElementById('wrapPpobProvider');
+            if (!wrap && nominal && nominal.parentNode) {
+                wrap = document.createElement('div');
+                wrap.id = 'wrapPpobProvider';
+                wrap.style.cssText = 'display:none; margin-bottom:12px;';
+                nominal.parentNode.insertBefore(wrap, nominal);
+            }
+            const selJenis = document.getElementById('ppobJenis');
+            if (selJenis && !selJenis.dataset.ewalletGuard) {
+                selJenis.dataset.ewalletGuard = '1';
+                selJenis.addEventListener('change', () => {
+                    const w = document.getElementById('wrapPpobProvider');
+                    if (w && selJenis.value !== 'EWALLET') w.style.display = 'none';
+                });
+            }
+            return wrap;
+        };
+
+        const deteksiProviderEwallet = (namaRaw) => {
+            const upper = String(namaRaw || '').toUpperCase().trim();
+            const daftarMerek = [
+                { key: 'SHOPEEPAY', cek: ['SHOPEEPAY', 'SHOPEE'] },
+                { key: 'GOPAY', cek: ['GOPAY', 'GO-PAY', 'GOJEK'] },
+                { key: 'DANA', cek: ['DANA'] },
+                { key: 'OVO', cek: ['OVO'] },
+                { key: 'LINKAJA', cek: ['LINKAJA', 'LINK AJA'] },
+                { key: 'ISAKU', cek: ['ISAKU', 'I.SAKU'] },
+                { key: 'SAKUKU', cek: ['SAKUKU'] },
+                { key: 'GRAB', cek: ['GRAB'] },
+                { key: 'MAXIM', cek: ['MAXIM'] },
+                { key: 'SEABANK', cek: ['SEABANK'] }
+            ];
+            for (const m of daftarMerek) {
+                if (m.cek.some(kata => upper.includes(kata))) return m.key;
+            }
+            const hurufAwal = upper.match(/^[A-Z]+/);
+            return hurufAwal ? hurufAwal[0] : 'LAINNYA';
+        };
+
+        const warnaProviderEwallet = {
+            DANA: '#0284c7',
+            OVO: '#7e22ce',
+            GOPAY: '#16a34a',
+            SHOPEEPAY: '#ea580c',
+            LINKAJA: '#dc2626',
+            ISAKU: '#2563eb',
+            SAKUKU: '#0891b2',
+            GRAB: '#059669',
+            MAXIM: '#ca8a04',
+            SEABANK: '#d97706'
+        };
+
+        const wrapProvider = getWrapProvider();
+        if (wrapProvider) {
+            wrapProvider.style.display = 'none';
+            wrapProvider.innerHTML = '';
+        }
+
         // Prioritas 1: Gunakan Daftar Harga Manual dari Master Pusat (Config_PPOB_Produk)
         const listManual = (window.PPOB_PRODUK_MASTER || []).filter(p => p.jenis === jenis);
         if (listManual.length > 0) {
+            const sortedManual = [...listManual].sort((a, b) => {
+                const diffHarga = (Number(a.harga) || 0) - (Number(b.harga) || 0);
+                if (diffHarga !== 0) return diffHarga;
+                return String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { numeric: true });
+            });
+
+            // Khusus EWALLET: Tampilkan tombol Provider terpisah (Opsi 2)
+            if (jenis === 'EWALLET' && wrapProvider) {
+                const grup = {};
+                sortedManual.forEach(p => {
+                    const merek = deteksiProviderEwallet(p.nama);
+                    if (!grup[merek]) grup[merek] = [];
+                    grup[merek].push(p);
+                });
+
+                const daftarMerekAktif = Object.keys(grup).sort((a, b) => a.localeCompare(b));
+
+                const renderNominalByProvider = (merekDipilih) => {
+                    const items = grup[merekDipilih] || [];
+                    let htmlOpt = `<option value=''>-- Pilih Nominal ${merekDipilih} --</option>`;
+                    items.forEach(p => {
+                        const namaAman = String(p.nama || '').replace(/[|"']/g, '');
+                        const hargaFinal = Number(p.harga) || 0;
+                        htmlOpt += `<option value='${namaAman}|${hargaFinal}'>${namaAman} (Harga: Rp ${hargaFinal.toLocaleString('id-ID')})</option>`;
+                    });
+                    nominal.innerHTML = htmlOpt;
+                    nominal.value = '';
+                };
+
+                window._pilihProviderEwallet = (merekDipilih) => {
+                    wrapProvider.querySelectorAll('.btn-ewallet-prov').forEach(btn => {
+                        const isAktif = btn.dataset.prov === merekDipilih;
+                        const accent = warnaProviderEwallet[btn.dataset.prov] || '#d97706';
+                        btn.style.background = isAktif ? accent : '#0f172a';
+                        btn.style.color = isAktif ? '#ffffff' : '#cbd5e1';
+                        btn.style.borderColor = isAktif ? accent : '#334155';
+                        btn.style.boxShadow = isAktif ? `0 0 10px ${accent}88` : 'none';
+                    });
+                    renderNominalByProvider(merekDipilih);
+                };
+
+                let btnHtml = `<div style='font-size:0.72rem; color:#94a3b8; margin-bottom:6px; font-weight:bold; letter-spacing:0.5px;'>PILIH PROVIDER E-WALLET:</div>`;
+                btnHtml += `<div style='display:grid; grid-template-columns:repeat(auto-fit, minmax(85px, 1fr)); gap:6px;'>`;
+                daftarMerekAktif.forEach(merek => {
+                    btnHtml += `<button type='button' class='btn-ewallet-prov' data-prov='${merek}' onclick='window._pilihProviderEwallet("${merek}")' style='padding:9px 6px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#cbd5e1; font-family:Orbitron, sans-serif; font-size:0.72rem; font-weight:bold; cursor:pointer; transition:all 0.2s;'>${merek}</button>`;
+                });
+                btnHtml += `</div>`;
+
+                wrapProvider.innerHTML = btnHtml;
+                wrapProvider.style.display = 'block';
+
+                if (daftarMerekAktif.length === 1) {
+                    window._pilihProviderEwallet(daftarMerekAktif[0]);
+                } else {
+                    nominal.innerHTML = `<option value=''>-- Pilih Provider E-Wallet di Atas Dulu --</option>`;
+                }
+                return;
+            }
+
+            // Kategori selain EWALLET tetap langsung tampil rapi urut harga
             let htmlManual = `<option value=''>-- Pilih Produk ${jenis} --</option>`;
-            listManual.forEach(p => {
+            sortedManual.forEach(p => {
                 const namaAman = String(p.nama || '').replace(/[|"']/g, '');
                 const hargaFinal = Number(p.harga) || 0;
                 htmlManual += `<option value='${namaAman}|${hargaFinal}'>${namaAman} (Harga: Rp ${hargaFinal.toLocaleString('id-ID')})</option>`;
@@ -3527,6 +3647,8 @@
             nominal.innerHTML = htmlManual;
             return;
         }
+        // --- SELESAI: PENGELOMPOKAN PROVIDER KHUSUS E-WALLET ---
+
 
         // Prioritas 2 (Fallback): Jika kategori belum diisi di Master Pusat, pakai harga bawaan
         if (jenis === 'PULSA') {
