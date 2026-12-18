@@ -2378,8 +2378,16 @@
             }
             const confSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "REGISTRATION")));
             if(!confSnap.empty) { let c = confSnap.docs[0].data(); PERSENTASE_BONUS_CLAIM = c.persentase_bonus_claim || 0; PERSENTASE_BONUS_TOPUP = c.persentase_bonus_topup || 0; window.PERSENTASE_BONUS_CLAIM = PERSENTASE_BONUS_CLAIM; window.PERSENTASE_BONUS_TOPUP = PERSENTASE_BONUS_TOPUP; CONFIG_DEVICE_LOCK = c.device_lock_active !== undefined ? c.device_lock_active : true; window.IS_FREEMIUM = c.is_freemium === true; window.BONUS_SPEED_REG = parseFloat(c.bonus_speed) || 0; }
-            const multSnap = await getDocs(query(collection(db, "System_Config"), where("tipe", "==", "SPEED_MULTIPLIER")));
-            if(!multSnap.empty) { currentMultiplier = multSnap.docs[0].data().multiplier || 1.0; }
+                        if (!window._unsubSpeedMult) {
+                window._unsubSpeedMult = onSnapshot(query(collection(db, "System_Config"), where("tipe", "==", "SPEED_MULTIPLIER")), (multSnap) => {
+                    if (!multSnap.empty) {
+                        const val = Number(multSnap.docs[0].data().multiplier);
+                        currentMultiplier = val > 0 ? val : 1.0;
+                    } else {
+                        currentMultiplier = 1.0;
+                    }
+                });
+            }
         } catch(e) {}
     }
 
