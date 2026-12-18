@@ -1826,6 +1826,7 @@
 	
 	  <script type='module'>
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+	import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app-check.js";
     import { initializeFirestore, collection, addDoc, getDocs, getDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, where, onSnapshot, limit, runTransaction, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
 
@@ -1841,8 +1842,11 @@
   };
 
     const app = initializeApp(firebaseConfig);
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider("6Ld8gkouAAAAAN621jBwNm5rLzoa9kjec9eTsp47"),
+      isTokenAutoRefreshEnabled: true
+    });
     const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-
 
     // ==========================================
     // INISIALISASI VARIABEL GLOBAL & HELPER
@@ -7302,48 +7306,68 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
           } catch(err) { msg('msgLogin', "Koneksi Gagal.", "error"); btn.innerText="LOGIN"; }
         });
 
-        document.getElementById('btnRegister').addEventListener('click', async () => {
-          const u = document.getElementById('regUser').value.toUpperCase().replace(/\s/g, ""); 
-          let wa = document.getElementById('regWA').value; 
-          const email = document.getElementById('regEmail').value; 
-          const pass = document.getElementById('regPass').value; 
-const pin = document.getElementById('regPin').value;
-let ref = document.getElementById('regReferral').value.toUpperCase().replace(/\s/g, "");
+          document.getElementById('btnRegister').addEventListener('click', async () => {
+          const btn = document.getElementById('btnRegister');
+          if (btn.disabled) return;
 
-if(!u || !wa || !email || !pass || !pin) { msg('msgReg', "Lengkapi semua form pendaftaran!", "error"); return; }
-if(pin.length !== 4) { msg('msgReg', "PIN Transaksi wajib 4 digit angka!", "error"); return; }
+          // Anti-spam cooldown 60 detik per browser setelah pendaftaran berhasil
+          const lastRegTs = parseInt(localStorage.getItem("cisLastRegTs") || "0", 10);
+          const sisaCooldown = Math.ceil((60000 - (Date.now() - lastRegTs)) / 1000);
+          if (lastRegTs > 0 && sisaCooldown > 0) {
+              msg('msgReg', `Tunggu ${sisaCooldown} detik sebelum mendaftarkan akun baru lagi.`, "error");
+              return;
+          }
 
-          if(!email.toLowerCase().endsWith('@gmail.com') && !email.toLowerCase().endsWith('@googlemail.com')) { msg('msgReg', "GAGAL: Wajib menggunakan email Google (@gmail.com) yang valid!", "error"); return; }
-          if(wa.startsWith("0")) wa = "62" + wa.substring(1); if(wa.startsWith("+62")) wa = "62" + wa.substring(3);
-          if(!/^(62)\d{8,13}$/.test(wa)) { msg('msgReg', "GAGAL: Nomor WhatsApp tidak valid! (Harus 10-14 digit)", "error"); return; }
+          const u = document.getElementById('regUser').value.toUpperCase().replace(/\s/g, "");
+          let wa = document.getElementById('regWA').value.trim();
+          const email = document.getElementById('regEmail').value.trim();
+          const pass = document.getElementById('regPass').value;
+          const pin = document.getElementById('regPin').value.trim();
+          let ref = document.getElementById('regReferral').value.toUpperCase().replace(/\s/g, "");
 
-          const btn = document.getElementById('btnRegister'); btn.innerText="PROCESSING...";
+          if (!u || !wa || !email || !pass || !pin) { msg('msgReg', "Lengkapi semua form pendaftaran!", "error"); return; }
+          if (!/^[A-Z0-9._-]{3,25}$/.test(u)) { msg('msgReg', "Username wajib 3-25 karakter (huruf besar, angka, titik, atau strip).", "error"); return; }
+          if (pass.length < 4 || pass.length > 100) { msg('msgReg', "Password minimal 4 karakter!", "error"); return; }
+          if (!/^[0-9]{4}$/.test(pin)) { msg('msgReg', "PIN Transaksi wajib 4 digit angka!", "error"); return; }
+          if (!/^[a-zA-Z0-9._%+-]+@(gmail|googlemail)\.com$/i.test(email)) { msg('msgReg', "GAGAL: Wajib menggunakan email Google (@gmail.com) yang valid!", "error"); return; }
+
+          if (wa.startsWith("0")) wa = "62" + wa.substring(1);
+          if (wa.startsWith("+62")) wa = "62" + wa.substring(3);
+          if (!/^62\d{8,13}$/.test(wa)) { msg('msgReg', "GAGAL: Nomor WhatsApp tidak valid! (Harus 10-14 digit)", "error"); return; }
+
+          btn.disabled = true;
+          btn.innerText = "PROCESSING...";
 
           try {
-              if(!(await getDocs(query(collection(db, "Akun_Publik"), where("email", "==", email)))).empty) { msg('msgReg', "Email already registered!", "error"); btn.innerText="REGISTER NOW"; return; }
-              if(!(await getDocs(query(collection(db, "Akun_Publik"), where("wa", "==", wa)))).empty) { msg('msgReg', "Phone number used by another account!", "error"); btn.innerText="REGISTER NOW"; return; }
-              if(!(await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", u)))).empty) { msg('msgReg', "Username already taken!", "error"); btn.innerText="REGISTER NOW"; return; }
+              const [cekEmail, cekWa, cekUser] = await Promise.all([
+                  getDocs(query(collection(db, "Akun_Publik"), where("email", "==", email))),
+                  getDocs(query(collection(db, "Akun_Publik"), where("wa", "==", wa))),
+                  getDocs(query(collection(db, "Akun_Publik"), where("username", "==", u)))
+              ]);
 
-              if(!ref || ref.trim() === "") {
+              if (!cekEmail.empty) { msg('msgReg', "Email already registered!", "error"); btn.disabled = false; btn.innerText = "REGISTER NOW"; return; }
+              if (!cekWa.empty) { msg('msgReg', "Phone number used by another account!", "error"); btn.disabled = false; btn.innerText = "REGISTER NOW"; return; }
+              if (!cekUser.empty) { msg('msgReg', "Username already taken!", "error"); btn.disabled = false; btn.innerText = "REGISTER NOW"; return; }
+
+              if (!ref || ref.trim() === "") {
                   ref = await window.ambilUplineRandom();
               }
 
-              if(ref) {
+              if (ref) {
                   const snapRef = await getDocs(query(collection(db, "Akun_Publik"), where("username", "==", ref)));
-                  if(snapRef.empty) {
-                      // RADAR ANTI-BYPASS: Jika sponsor tidak ada di DB, tolak pendaftaran!
+                  if (snapRef.empty) {
                       msg('msgReg', "⚠️ GAGAL: Sistem mendeteksi manipulasi Sponsor! Pendaftaran ditolak.", "error");
+                      btn.disabled = false;
                       btn.innerText = "REGISTER NOW";
                       return;
                   }
               }
-              
-              let expT = 0; let sttAkun = "INACTIVE";
-              if(!window.REQ_REG_TOKEN) { expT = Date.now() + (window.FREE_DAYS_REG * 86400000); sttAkun = "AKTIF"; }
 
-              // --- FIX GARASI MESIN: Masukkan Bonus Speed sebagai Mesin Pertama ---
+              let expT = 0; let sttAkun = "INACTIVE";
+              if (!window.REQ_REG_TOKEN) { expT = Date.now() + (window.FREE_DAYS_REG * 86400000); sttAkun = "AKTIF"; }
+
               let mesinGratis = [];
-              if(window.BONUS_SPEED_REG > 0) {
+              if (window.BONUS_SPEED_REG > 0) {
                   mesinGratis.push({
                       id_mesin: "FREE-" + Math.random().toString(36).substr(2, 5).toUpperCase(),
                       nominal_beli: 0,
@@ -7351,31 +7375,35 @@ if(pin.length !== 4) { msg('msgReg', "PIN Transaksi wajib 4 digit angka!", "erro
                       expired_kontrak: Date.now() + ((window.FREE_DAYS_REG || 30) * 86400000)
                   });
               }
-              // ----------------------------------------------------------------
 
-              // Deteksi otomatis sumber traffic marketing (Tiktok, WA, FB, dll)
               const urlParamsReg = new URLSearchParams(window.location.search);
-              const trafficSource = urlParamsReg.get('source') || 'organik';
+              const trafficSource = String(urlParamsReg.get('source') || 'organik').slice(0, 50);
 
-              let newData = { 
-                  username: u, wa: wa, email: email, password: pass, tx_pin: pin, 
-                  last_checkin: 0, referred_by: ref, saldo_vrsc: 0, 
-                  kecepatan_hash: (window.BONUS_SPEED_REG || 0), 
-                  daftar_mesin: mesinGratis, // <-- KUNCI SAKTINYA DI SINI
-                  expired_at: expT, status_akun: sttAkun, edit_user: 0, edit_email: 0, 
-                  created_at: serverTimestamp(), saldo_rupiah: 0, total_bonus_sponsor_vrsc: 0, 
+              let newData = {
+                  username: u, wa: wa, email: email, password: pass, tx_pin: pin,
+                  last_checkin: 0, referred_by: ref, saldo_vrsc: 0,
+                  kecepatan_hash: (window.BONUS_SPEED_REG || 0),
+                  daftar_mesin: mesinGratis,
+                  expired_at: expT, status_akun: sttAkun, edit_user: 0, edit_email: 0,
+                  created_at: serverTimestamp(), saldo_rupiah: 0, total_bonus_sponsor_vrsc: 0,
                   device_id: (sttAkun === "AKTIF" ? myDeviceID : ""),
-                  referral_source: trafficSource // <-- Menambahkan jejak asal pendaftar ke Firestore
+                  referral_source: trafficSource
               };
               const newAkun = await addDoc(collection(db, "Akun_Publik"), newData);
-              
-              document.getElementById('regPass').value = ''; 
-              enterApp(newData, newAkun.id); 
-              setTimeout(() => { window.showToast("Welcome! Your Upline is: " + ref); }, 1500);
 
-          } catch(e) { msg('msgReg', "Registration Failed", "error"); btn.innerText="REGISTER NOW"; }
-			
+              localStorage.setItem("cisLastRegTs", String(Date.now()));
+              document.getElementById('regPass').value = '';
+              btn.disabled = false;
+              btn.innerText = "REGISTER NOW";
+              enterApp(newData, newAkun.id);
+              setTimeout(() => { window.showToast("Welcome! Your Upline is: " + ref); }, 1500);
+          } catch (e) {
+              msg('msgReg', "Registration Failed", "error");
+              btn.disabled = false;
+              btn.innerText = "REGISTER NOW";
+          }
         });
+
 // =========================================================
     // LANGKAH 3: LOGIKA BUKA GEMBOK DENGAN TOKEN NOMINAL VARIAN
     // =========================================================
