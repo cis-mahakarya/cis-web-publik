@@ -6509,7 +6509,7 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 }
             }
 
-            if (btnStk && !btnStk.innerHTML.includes("MEMPROSES")) {
+                if (btnStk && !window._sedangProsesStaking) {
                 if (sisaPool < 10000) {
                     btnStk.disabled = true;
                     btnStk.style.opacity = "0.6";
@@ -7019,7 +7019,8 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             document.getElementById('estStakingVrsc').innerText = vrsc.toFixed(6) + " VRSC";
         };
 
-        window.eksekusiStaking = async () => {
+                window.eksekusiStaking = async () => {
+            if (window._sedangProsesStaking) return;
             if (!window.isLivePriceReady) {
                 return window.showToast("Kurs Live VRSC belum terhubung (Mode Backup). Tunggu sebentar lalu coba lagi.");
             }
@@ -7041,7 +7042,11 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
             if (!confirm(confirmMsg)) return;
 
             let btn = document.getElementById('btnProsesStaking');
-            btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES..."; btn.disabled = true;
+            window._sedangProsesStaking = true;
+            if (btn) {
+                btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMPROSES...";
+                btn.disabled = true;
+            }
 
             try {
                 let lockedVrsc = rp / harga;
@@ -7123,16 +7128,16 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
                 window.showToast(`Staking Berhasil! Saldo dikunci ${durasiHari} Hari.`);
                 updateUI();
                 await window.loadRiwayatStakingUser();
-                window.renderStatusTimerStaking();
                 document.getElementById('inpStakingRp').value = "";
                 document.getElementById('inpStakingPin').value = "";
                 document.getElementById('estStakingVrsc').innerText = "0.000000 VRSC";
                 document.getElementById('stakeInfoSaldo').innerText = "Rp " + (mySaldoRupiah || 0).toLocaleString('id-ID');
             } catch(e) {
                 window.showToast(typeof e === "string" ? e : "Gagal memproses Staking. Cek koneksi.");
+            } finally {
+                window._sedangProsesStaking = false;
+                window.renderStatusTimerStaking();
             }
-            btn.disabled = false;
-            window.renderStatusTimerStaking();
         };
 
         window.dataStakingLokal = [];
