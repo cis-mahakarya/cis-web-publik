@@ -614,18 +614,40 @@
             <div class='sys-msg msg-err' id='msgReg'></div>
           </div>
 
-          <div class='auth-card' id='formForgot' style='display:none;'>
-            <p data-i18n='txtForgotDesc' style='font-size:0.8rem; color:#94a3b8; text-align:center; margin-bottom:15px;'>Enter Account Email for reset code.</p>
-            <div class='input-group'><i class='fa-solid fa-envelope left-icon'></i><input class='input-dark' id='forEmail' placeholder='Registered Email' type='email'/></div>
-            <button class='btn-cyan btn-gold' data-i18n='btnReqReset' id='btnRequestReset'>REQUEST RESET CODE</button>
-            <div id='resetStep2' style='display:none; margin-top:15px; border-top:1px dashed #334155; padding-top:15px;'>
-              <div class='input-group'><i class='fa-solid fa-shield left-icon'></i><input class='input-dark' id='resCode' placeholder='6-Digit Reset Code' type='number'/></div>
-              <div class='input-group'><i class='fa-solid fa-lock left-icon'></i><input class='input-dark' id='resNewPass' placeholder='New Password' type='password'/><i class='fa-solid fa-eye right-icon' onclick='window.togglePass("resNewPass", this)'></i></div>
-              <button class='btn-cyan' data-i18n='btnConfirmReset' id='btnConfirmReset' style='background:#f39c12; color:#fff;'>CONFIRM RESET</button>
+                    <div class='auth-card' id='formForgot' style='display:none;'>
+            <p style='font-size:0.8rem; color:#94a3b8; text-align:center; margin-bottom:15px; line-height:1.5;'>
+              Isi data akun Anda untuk mengirim permintaan reset password langsung ke <b>Admin Pusat</b>.
+            </p>
+            <div class='input-group'>
+              <label class='input-label'>Username Terdaftar</label>
+              <div style='position:relative;'>
+                <i class='fa-solid fa-user left-icon'></i>
+                <input class='input-dark' id='forUser' placeholder='Contoh: SULTAN01' type='text' oninput='this.value = this.value.toUpperCase().replace(/\s/g, "")'/>
+              </div>
             </div>
-            <div class='switch-link' data-i18n='lnkBackLog' onclick='window.toggleAuthForm("log")'>Back to Login</div>
+            <div class='input-group'>
+              <label class='input-label'>Email Terdaftar</label>
+              <div style='position:relative;'>
+                <i class='fa-solid fa-envelope left-icon'></i>
+                <input class='input-dark' id='forEmail' placeholder='emailanda@gmail.com' type='email'/>
+              </div>
+            </div>
+            <div class='input-group'>
+              <label class='input-label'>No. WhatsApp Terdaftar (Verifikasi)</label>
+              <div style='position:relative;'>
+                <i class='fa-brands fa-whatsapp left-icon'></i>
+                <input class='input-dark' id='forWA' placeholder='0812xxxx' type='number'/>
+              </div>
+            </div>
+            <div class='input-group'>
+              <label class='input-label'>Pesan Tambahan (Opsional)</label>
+              <textarea id='forNote' placeholder='Contoh: Mohon bantu reset password akun saya...' style='width:100%; height:70px; background:#0b0f19; border:1px solid #1e293b; border-radius:8px; padding:10px; color:#fff; font-family:inherit; font-size:0.8rem;'></textarea>
+            </div>
+            <button class='btn-cyan btn-gold' id='btnRequestReset'><i class='fa-solid fa-headset'></i> KIRIM KE CHAT ADMIN</button>
+            <div class='switch-link' onclick='window.toggleAuthForm("log")'>Kembali ke Login</div>
             <div class='sys-msg' id='msgForgot'></div>
           </div>
+
 
           <div class='global-stats-container'>
              <div class='stat-box'><i class='fa-solid fa-server stat-icon'></i><div class='stat-val' id='statOnline'>0 <span class='blink-dot'></span></div><div class='stat-label'>WORKER CIS</div></div>
@@ -1637,7 +1659,7 @@
 
               <h4 style='color:#f1c40f; margin-bottom:5px;'>D. Perlindungan & Pembatasan Tanggung Jawab</h4>
               <ol style='padding-left: 15px; margin-top: 0;'>
-                  <li>Platform membebaskan diri dari segala bentuk klaim atas kehilangan aset akibat kelalaian pengguna dalam menjaga kerahasiaan <b>Password</b> dan <b>6-Digit PIN Transaksi</b>.</li>
+                  <li>Platform membebaskan diri dari segala bentuk klaim atas kehilangan aset akibat kelalaian pengguna dalam menjaga kerahasiaan <b>Password</b> dan <b>4-Digit PIN Transaksi</b>.</li>
                   <li>Sistem Radar Keamanan Pusat (Anti-Hack) berhak penuh mengambil tindakan instan (Pemblokiran/Reset Akun) jika mendeteksi penggunaan <i>Auto-Clicker</i>, modifikasi data, atau bentuk kecurangan lainnya tanpa pemberitahuan sebelumnya.</li>
               </ol>
           </div>
@@ -7523,6 +7545,81 @@ let isDeviceLocked = (window.CONFIG_DEVICE_LOCK === true && window.CONFIG_DEVICE
           } catch(err) { msg('msgLogin', "Koneksi Gagal.", "error"); btn.innerText="LOGIN"; }
         });
 
+		          document.getElementById('btnRequestReset').addEventListener('click', async () => {
+          const btn = document.getElementById('btnRequestReset');
+          if (btn.disabled) return;
+
+          // Jeda antispam 5 menit per browser
+          const lastForgotTs = parseInt(localStorage.getItem("cisLastForgotTs") || "0", 10);
+          const sisaWait = Math.ceil((300000 - (Date.now() - lastForgotTs)) / 1000);
+          if (lastForgotTs > 0 && sisaWait > 0) {
+            msg('msgForgot', `Permintaan sebelumnya sudah dikirim. Tunggu ${sisaWait} detik sebelum mengirim ulang.`, "error");
+            return;
+          }
+
+          const u = document.getElementById('forUser').value.trim().toUpperCase().replace(/\s/g, "");
+          const email = document.getElementById('forEmail').value.trim();
+          let waRaw = document.getElementById('forWA').value.trim();
+          const note = document.getElementById('forNote').value.trim();
+
+          if (!u || !email || !waRaw) {
+            msg('msgForgot', "Lengkapi Username, Email, dan Nomor WA terdaftar!", "error");
+            return;
+          }
+
+          const normWa = (v) => {
+            let s = String(v || "").replace(/[^0-9]/g, "");
+            if (s.startsWith("0")) s = "62" + s.substring(1);
+            return s;
+          };
+          const waInputNorm = normWa(waRaw);
+
+          btn.disabled = true;
+          btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MEMVERIFIKASI...";
+
+          try {
+            const snap = await getDocs(query(collection(db, "Akun_Publik"), where("email", "==", email), where("username", "==", u)));
+            if (snap.empty) {
+              msg('msgForgot', "Data tidak cocok! Pastikan Username dan Email sesuai saat mendaftar.", "error");
+              return;
+            }
+
+            const uData = snap.docs[0].data();
+            if (normWa(uData.wa) !== waInputNorm) {
+              msg('msgForgot', "Nomor WhatsApp tidak sesuai dengan data akun terdaftar!", "error");
+              return;
+            }
+
+            btn.innerHTML = "<i class='fa-solid fa-spinner fa-spin'></i> MENGIRIM KE ADMIN...";
+
+            const isiPesanReset = `[LUPA PASSWORD]\nUsername: ${u}\nEmail: ${email}\nNo. WA Terdaftar: ${waInputNorm}\nCatatan: ${note || "Mohon bantu reset password akun saya."}`;
+
+            await addDoc(collection(db, "Pesan_Bantuan"), {
+              username: u,
+              email: email,
+              pesan: isiPesanReset,
+              lampiran_url: "",
+              status: "PENDING",
+              balasan_admin: "",
+              created_at: serverTimestamp()
+            });
+
+            localStorage.setItem("cisLastForgotTs", String(Date.now()));
+            msg('msgForgot', "✅ Permintaan terkirim ke Admin Pusat! Mohon tunggu konfirmasi reset dari Admin.", "ok");
+            document.getElementById('forUser').value = "";
+            document.getElementById('forEmail').value = "";
+            document.getElementById('forWA').value = "";
+            document.getElementById('forNote').value = "";
+          } catch (err) {
+            console.error(err);
+            msg('msgForgot', "Gagal mengirim permintaan. Cek koneksi internet Anda.", "error");
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = "<i class='fa-solid fa-headset'></i> KIRIM KE CHAT ADMIN";
+          }
+        });
+
+		
           document.getElementById('btnRegister').addEventListener('click', async () => {
           const btn = document.getElementById('btnRegister');
           if (btn.disabled) return;
